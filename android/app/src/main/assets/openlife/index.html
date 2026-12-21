@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OpenLife · 交大人物访谈与自述</title>
+    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNjAgMTYwIiB3aWR0aD0iMTYwIiBoZWlnaHQ9IjE2MCI+CjxkZWZzPgo8bGluZWFyR3JhZGllbnQgaWQ9ImljZSIgeDI9IjAiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAuMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPjxzdG9wIG9mZnNldD0iMC41IiBzdG9wLWNvbG9yPSIjZjZmYmZmIi8+PHN0b3Agb2Zmc2V0PSIxLjAiIHN0b3AtY29sb3I9IiNkNGU5ZmYiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9ImFxdWEiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwLjAiIHN0b3AtY29sb3I9IiMyOGUyY2QiLz48c3RvcCBvZmZzZXQ9IjEuMCIgc3RvcC1jb2xvcj0iIzAzYjdhZCIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0ic2t5IiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMC4wIiBzdG9wLWNvbG9yPSIjMzI5ZWZmIi8+PHN0b3Agb2Zmc2V0PSIxLjAiIHN0b3AtY29sb3I9IiMxMDY1ZmYiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9ImJsdWUiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwLjAiIHN0b3AtY29sb3I9IiMxNzU2ZWMiLz48c3RvcCBvZmZzZXQ9IjEuMCIgc3RvcC1jb2xvcj0iIzBhMzg5ZSIvPjwvbGluZWFyR3JhZGllbnQ+CjxsaW5lYXJHcmFkaWVudCBpZD0ic3VuIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMC4wIiBzdG9wLWNvbG9yPSIjZmZjYjQzIi8+PHN0b3Agb2Zmc2V0PSIxLjAiIHN0b3AtY29sb3I9IiNmZmFiMDAiLz48L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+CjxyZWN0IHg9IjEwIiB5PSIxMCIgd2lkdGg9IjE0MCIgaGVpZ2h0PSIxNDAiIHJ4PSIzMyIgZmlsbD0idXJsKCNpY2UpIiBzdHJva2U9IiNjOWRkZmEiIHN0cm9rZS13aWR0aD0iMS42Ii8+CjxwYXRoIGQ9Ik0yOSAxMTkgUTU3IDk3IDk2IDEwMyBRMTE3IDEwNSAxMzMgOTQgUTEyMSAxMjEgOTEgMTE5IFE1NyAxMTMgMjkgMTI1WiIgZmlsbD0idXJsKCNibHVlKSIvPgo8cGF0aCBkPSJNNDIgMTA1IFE1NCA4NCA4NSA2MiBRNjAgNzQgNDYgODkgUTUxIDY0IDgwIDQ4IEw3NyA2MCBRMTA0IDMxIDEzNCAzMCBRMTI4IDUzIDEwNyA2NyBMMTIwIDY0IFExMDcgODUgNjggOTBaIiBmaWxsPSJ1cmwoI3NreSkiLz4KPHBhdGggZD0iTTQ5IDg1IFE2MCAzNiAxMzQgMzAgUTgxIDUwIDQ5IDg1WiIgZmlsbD0idXJsKCNhcXVhKSIvPgo8Y2lyY2xlIGN4PSI0MCIgY3k9IjUxIiByPSIxMSIgZmlsbD0idXJsKCNzdW4pIi8+Cjwvc3ZnPg==" />
+  <style>__SEASON__</style></head>
+  <body data-reader="__READER__">
+    <div id="catalog">
+      <header class="bar"></header>
+      <main class="life"></main>
+      <dialog id="popup"></dialog>
+    </div>
+    <div id="published" hidden>
+      <header class="bar"></header>
+      <section id="reading">
+        <button id="back" hidden></button>
+        <div class="paper">
+          <aside id="toc"></aside>
+          <div class="track"><div id="meter"></div></div>
+          <article class="prose"></article>
+        </div>
+      </section>
+      <div id="reactions" hidden></div>
+      <div role="status" id="toast"></div>
+    </div>
+    <script nonce="__NONCE__">// Keep this bootstrap small. No article HTML or guest data goes into the asset cache.
+(() => {
+  const paths = {"browse.js": "/_reader/browse.js", "home.css": "/_reader/home.css", "story.css": "/_reader/story.css", "math.js": "/_reader/math.js", "math.css": "/_reader/math.css", "code.js": "/_reader/code.js", "code.css": "/_reader/code.css"};
+  const nonce = document.currentScript.nonce;
+  const gateway = location.hostname === "openlife.hub.xjtu.cn";
+  const pending = new Map();
+  const cacheName = "openlife-static-v1";
+
+  async function unpack(url, response) {
+    if (!response.ok || !response.body) throw Error("资源不可用");
+    const body = url.endsWith(".gz")
+      ? response.body.pipeThrough(new DecompressionStream("gzip"))
+      : response.body;
+    const bytes = await new Response(body).arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hash = Array.from(new Uint8Array(digest), (x) =>
+      x.toString(16).padStart(2, "0"),
+    ).join("");
+    if (hash !== url.split("/")[2]) throw Error("资源校验失败");
+    return new TextDecoder().decode(bytes);
+  }
+  async function gatewayAsset(path) {
+    const url =
+      path + (typeof DecompressionStream === "function" ? ".gz" : ".bin");
+    let cache;
+    try {
+      cache = await caches.open(cacheName);
+      const hit = await cache.match(url);
+      if (hit) return await unpack(url, hit);
+    } catch {
+      // Private mode, a corrupt entry or a disabled cache must not block reading.
+    }
+    const response = await fetch(url, { credentials: "omit" });
+    const copy = cache && response.clone();
+    const text = await unpack(url, response);
+    if (cache) {
+      cache
+        .put(url, copy)
+        .then(async () => {
+          const suffix = url.slice(url.lastIndexOf("/"));
+          for (const entry of await cache.keys()) {
+            const path = new URL(entry.url).pathname;
+            if (path.endsWith(suffix) && path !== url)
+              await cache.delete(entry);
+          }
+        })
+        .catch(() => {});
+    }
+    return text;
+  }
+  async function install(name) {
+    const path = paths[name];
+    if (!path) throw Error("未知资源");
+    const js = name.endsWith(".js");
+    const packed = gateway && window.crypto?.subtle;
+    const el = document.createElement(
+      js ? "script" : packed ? "style" : "link",
+    );
+    el.nonce = nonce;
+    if (!js) el.id = name;
+    if (packed) {
+      el.textContent = await gatewayAsset(path);
+      document.head.append(el);
+      return;
+    }
+    await new Promise((ok, fail) => {
+      el.onload = ok;
+      el.onerror = fail;
+      if (js) el.src = path;
+      else {
+        el.rel = "stylesheet";
+        el.href = path;
+      }
+      document.head.append(el);
+    });
+  }
+  function asset(name) {
+    if (!pending.has(name))
+      pending.set(
+        name,
+        install(name).catch((err) => {
+          pending.delete(name);
+          throw err;
+        }),
+      );
+    return pending.get(name);
+  }
+  window.openLifeFeature = (name) =>
+    Promise.all([asset(name + ".css"), asset(name + ".js")]);
+  const writer = !!paths["writer.js"];
+  const tasks = [asset("story.css")];
+  if (writer) tasks.push(openLifeFeature("math"), openLifeFeature("code"));
+  else tasks.push(asset("home.css"));
+  // Download the entrypoint in parallel, execute after both style sheets exist.
+  document.body.hidden = true;
+  window.openLifeReady = Promise.all(tasks).then(() => {
+    if (!writer) {
+      document.getElementById("story.css").disabled = true;
+      document.getElementById("home.css").disabled = false;
+    }
+    document.body.hidden = false;
+  });
+  Promise.all([openLifeReady, asset(writer ? "writer.js" : "browse.js")]).catch(
+    () => {
+      document.body.hidden = false;
+      document.body.textContent = "加载失败，请刷新重试";
+    },
+  );
+})();
+</script>
+  </body>
+</html>
