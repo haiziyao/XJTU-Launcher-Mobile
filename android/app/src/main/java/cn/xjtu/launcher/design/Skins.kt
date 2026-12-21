@@ -124,7 +124,7 @@ internal fun SoftImage(image: ImageBitmap, modifier: Modifier = Modifier, alignm
 }
 
 @Composable
-internal fun SeasonScene(modifier: Modifier = Modifier) {
+internal fun SeasonScene(modifier: Modifier = Modifier, home: Boolean = false) {
     val look = LocalLook.current
     val index = look.season
     if (look.hasImage || index < 0) return
@@ -133,7 +133,8 @@ internal fun SeasonScene(modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.Default) { BitmapFactory.decodeResource(res, scenes[index])?.asImageBitmap() }
     }
     Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val mask = Brush.verticalGradient(0f to Color.Transparent, .2f to Color.Black, .72f to Color.Black, 1f to Color.Transparent)
+        val mask = if (home) Brush.verticalGradient(0f to Color.Transparent, .18f to Color.Black, 1f to Color.Black)
+        else Brush.verticalGradient(0f to Color.Transparent, .2f to Color.Black, .72f to Color.Black, 1f to Color.Transparent)
         onDrawWithContent {
             drawContent()
             drawRect(mask, blendMode = BlendMode.DstIn)

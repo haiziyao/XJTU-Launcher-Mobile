@@ -10,7 +10,7 @@ import org.junit.Test
 class CampusDataTest {
     @Test fun calendarKeepsAllEventsAndHandlesMidnight() = runBlocking {
         val data = CampusData { kind, _, _ ->
-            if (kind == "exams") JSONObject("""{"status":"ok","items":[{"course":"数学","date":"2027-01-01","time":"09:00"}]}""")
+            if (kind == "exams") JSONObject("""{"status":"ok","items":[{"course":"数学","date":"2027-01-01 00:00:00","time":"2027-01-01 09:00-11:00(星期五)"}]}""")
             else JSONObject("""{"status":"ok","items":[{"title":"练习","endTime":"2026-12-31T16:00:00Z"},{"title":"待定","endTime":null}]}""")
         }
         assertNull(data.load("exams", false))
@@ -19,6 +19,7 @@ class CampusDataTest {
         assertEquals(2, data.rows("homework").size)
         assertEquals(2, data.agenda.size)
         assertTrue(data.agenda.all { it.date == LocalDate.of(2027, 1, 1) })
+        assertEquals("09:00-11:00", data.agenda.single { it.exam }.time)
         assertEquals("00:00", data.agenda.single { !it.exam }.time)
     }
 

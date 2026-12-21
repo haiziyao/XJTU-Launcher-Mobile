@@ -20,6 +20,12 @@ private fun agendaEvent(exam: Boolean, title: String, date: String?, time: Strin
     return AgendaEvent(exam, title, day, time.orEmpty(), detail.orEmpty())
 }
 
+internal fun examEvent(title: String, rawDate: String, rawTime: String?, room: String?): AgendaEvent? {
+    val date = rawDate.trim().take(10).replace('/', '-')
+    val time = rawTime.orEmpty().trim().removePrefix(date).trim().substringBefore('(').substringBefore('（')
+    return agendaEvent(true, title, date, time, room)
+}
+
 internal data class Record(
     val title: String, val subtitle: String, val value: String?,
     val fields: List<Pair<String, String>>, val term: String? = null, val event: AgendaEvent? = null
@@ -40,10 +46,15 @@ private fun JSONObject.record(service: String): Record {
                     "学分" to (credits ?: "—"), "绩点" to (gpa ?: "—"), "结果" to (result ?: "—")
                 ), term)
         }
-        "exams" -> Record(getString("course"), joined(getString("date"), field("time"), field("location")),
-            null, listOf("日期" to getString("date"), "时间" to (field("time") ?: "待定"),
-                "考场" to (field("location") ?: "待定"), "座位" to (field("seat") ?: "未提供")),
-            event = agendaEvent(true, getString("course"), field("date"), field("time"), field("location")))
+        "exams" -> {
+            val event = examEvent(getString("course"), getString("date"), field("time"), field("location"))
+            val date = event?.date?.toString() ?: getString("date")
+            val time = event?.time ?: field("time").orEmpty()
+            Record(getString("course"), joined(date, time, field("location")), null,
+                listOf("日期" to date, "时间" to time.ifBlank { "待定" },
+                    "考场" to (field("location") ?: "待定"), "座位" to (field("seat") ?: "未提供")),
+                event = event)
+        }
         "homework" -> {
             val deadline = field("endTime")?.let { raw ->
                 try {

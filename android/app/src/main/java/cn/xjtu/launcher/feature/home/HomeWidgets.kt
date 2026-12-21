@@ -218,7 +218,7 @@ internal fun EventPanel(exams: Boolean, events: List<AgendaEvent>, today: LocalD
                 Text(item.title, Modifier.weight(1f), color = ink, fontSize = 14.sp,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.width(6.dp))
-                Text((due + " " + item.time.take(5)).trim(), color = tone, fontSize = 12.sp,
+                Text((due + " " + (if (exams) item.time else item.time.take(5))).trim(), color = tone, fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             HorizontalDivider(color = LocalLook.current.mist)
