@@ -1,0 +1,22 @@
+[package]
+name = "launcher_apple"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+xjtu-launcher-mobile = { path = "../../rust", default-features = false, features = ["offline-demo", "live-services"] }
+tokio-util = "0.7"
+futures-timer = "3"
+uniffi = "=0.33.0"
+thiserror = "2"
+
+[features]
+cli = ["uniffi/cli"]
+
+[[bin]]
+name = "bindgen"
+required-features = ["cli"]
