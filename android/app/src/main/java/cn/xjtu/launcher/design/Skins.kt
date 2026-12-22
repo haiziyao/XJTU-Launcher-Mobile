@@ -133,7 +133,7 @@ internal fun SeasonScene(modifier: Modifier = Modifier, home: Boolean = false) {
         value = withContext(Dispatchers.Default) { BitmapFactory.decodeResource(res, scenes[index])?.asImageBitmap() }
     }
     Box(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val mask = if (home) Brush.verticalGradient(0f to Color.Transparent, .18f to Color.Black, 1f to Color.Black)
+        val mask = if (home) Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .92f to Color.Black, 1f to Color.Transparent)
         else Brush.verticalGradient(0f to Color.Transparent, .2f to Color.Black, .72f to Color.Black, 1f to Color.Transparent)
         onDrawWithContent {
             drawContent()

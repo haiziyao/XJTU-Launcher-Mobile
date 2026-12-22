@@ -102,9 +102,7 @@ internal fun ComponentActivity.LauncherApp(school: SchoolModel) {
     Box(Modifier.fillMaxSize().background(Color(0xffeff3f8))) {
         ThemeBackground()
         if (showWall) WallLayer(requireNotNull(image))
-        if (!wallpaper && tab == HOME && !wallOnly && !updating) {
-            SeasonScene(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.50f), home = true)
-        } else if (look.glass && !wallpaper) {
+        if (look.glass && !wallpaper && (tab != HOME || wallOnly || updating)) {
             SeasonScene(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .fillMaxHeight(.35f).graphicsLayer { alpha = .30f })
         }

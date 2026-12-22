@@ -127,7 +127,10 @@ fun Today(
                         }
                     }
                 }
-
+                // Only use the space left by the fixed widget, above the dock.
+                if (look.season >= 0 && !look.hasImage) {
+                    SeasonScene(Modifier.fillMaxWidth().weight(1f), home = true)
+                }
             }
         }
         if (shortcut != null) {
