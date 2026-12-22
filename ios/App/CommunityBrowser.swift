@@ -2,7 +2,29 @@ import CryptoKit
 import SwiftUI
 import WebKit
 
-/// The native writer and the packaged clients share the same authenticated loopback origin.
+struct CommunityWriterBridge {
+    let cancelled: UUID
+    let export: (Data) -> Void
+    let confirm: (CommunityDraft) -> Bool
+
+    // No in-page POST. Keep writer.js responsible for collecting and validating
+    // Markdown metadata, but leave the authenticated request to the native alert.
+    static let script = """
+        // Prevent iPhone focus zoom from moving the preview controls off screen.
+        document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style');
+            style.textContent = '#source .cm-scroller,#fields input,#fields textarea{font-size:16px!important}';
+            document.head.append(style);
+        }, { once: true });
+        window.fetch = async (url, request) => {
+            if (url !== '/api/posts' || request?.method !== 'POST' ||
+                prompt('ol.submit', request.body) !== 'ok') throw Error('cancelled');
+            return new Promise(() => {});
+        };
+        """
+}
+
+/// The bundled writer and the packaged clients share the same authenticated loopback origin.
 struct CommunityBrowser: UIViewRepresentable {
     let entry: URL
     let token: String
@@ -11,6 +33,7 @@ struct CommunityBrowser: UIViewRepresentable {
     let back: () -> Void
     var write: (Int) -> Void = { _ in }
     var published: Int64?
+    var writer: CommunityWriterBridge?
     @Binding var loading: Bool
     @Binding var error: String?
 
@@ -27,7 +50,7 @@ struct CommunityBrowser: UIViewRepresentable {
         let coordinator = context.coordinator
         config.userContentController.addUserScript(
             WKUserScript(
-                source: coordinator.preferences.script(chat: chat), injectionTime: .atDocumentStart,
+                source: writer == nil ? coordinator.preferences.script(chat: chat) : CommunityWriterBridge.script, injectionTime: .atDocumentStart,
                 forMainFrameOnly: true)
         )
         let season = ProfileSeason.resolved(UserDefaults.standard.integer(forKey: "season"))
@@ -46,12 +69,23 @@ struct CommunityBrowser: UIViewRepresentable {
         view.isOpaque = false
         view.backgroundColor = .clear
         view.scrollView.backgroundColor = .clear
-        view.allowsBackForwardNavigationGestures = !chat
+        view.allowsBackForwardNavigationGestures = !chat && writer == nil
         coordinator.start(view)
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
+        if let writer {
+            let previous = context.coordinator.parent.writer?.cancelled
+            context.coordinator.parent = self
+            if writer.cancelled != previous {
+                view.evaluateJavaScript("""
+                    document.querySelector('#fields [type=submit]').disabled = false;
+                    document.querySelector('#details').close();
+                    """)
+            }
+            return
+        }
         guard !chat, let published, published != context.coordinator.lastArticle, let port = entry.port,
             let url = URL(string: "http://127.0.0.1:\(port)/article/\(published)")
         else { return }
@@ -69,7 +103,7 @@ struct CommunityBrowser: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let parent: CommunityBrowser
+        var parent: CommunityBrowser
         let preferences: CommunityPreferences
         var active = true
         var lastArticle: Int64?
@@ -110,6 +144,12 @@ struct CommunityBrowser: UIViewRepresentable {
                 navigationAction.request.httpMethod == "GET"
             else {
                 decisionHandler(.cancel)
+                return
+            }
+            if parent.writer != nil {
+                let writing = url.path == "/write" && url.query == parent.entry.query
+                decisionHandler(writing ? .allow : .cancel)
+                if url.path == "/" { parent.back() }
                 return
             }
             if url.path == "/_community/back" {
@@ -197,10 +237,48 @@ struct CommunityBrowser: UIViewRepresentable {
             if active { parent.error = "网页进程已退出，请重新打开" }
         }
 
+        private func handleWriter(_ writer: CommunityWriterBridge, _ prompt: String, _ value: String) -> String? {
+            let key = preferences.draftKey
+            let defaults = UserDefaults.standard
+            let bytes = Data(value.utf8)
+            switch prompt {
+            case "ol.read":
+                guard let data = defaults.data(forKey: key),
+                    var saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                else { return "null" }
+                // Preview 2 used string categories and title/body instead of raw Markdown.
+                if let kind = saved["kind"] as? String {
+                    saved["kind"] = kind == "人物访谈" ? 0 : 1
+                }
+                guard let json = try? JSONSerialization.data(withJSONObject: saved) else { return nil }
+                return String(decoding: json, as: UTF8.self)
+            case "ol.save":
+                guard let data = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                    data["raw"] is String, let kind = data["kind"] as? Int, (0...1).contains(kind)
+                else { return nil }
+                defaults.set(bytes, forKey: key)
+            case "ol.export":
+                writer.export(bytes)
+            case "ol.submit":
+                guard let article = try? JSONDecoder().decode(CommunityDraft.self, from: bytes),
+                    article.valid, writer.confirm(article) else { return nil }
+            default:
+                return nil
+            }
+            return "ok"
+        }
+
         func webView(
             _ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
             initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void
         ) {
+            if active, let writer = parent.writer, frame.isMainFrame,
+                let origin = frame.request.url, sameOrigin(origin), origin.path == "/write",
+                let page = webView.url, sameOrigin(page), page.path == "/write",
+                let value = defaultText, value.utf16.count <= 512000 {
+                completionHandler(handleWriter(writer, prompt, value))
+                return
+            }
             guard active, parent.chat, frame.isMainFrame, frame.request.url == parent.entry,
                 webView.url == parent.entry, prompt == "save-chat", let value = defaultText,
                 preferences.save(value)

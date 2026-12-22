@@ -2,7 +2,7 @@
 
 XJTU Launcher 的移动端，面向西安交通大学同学。让同学在路上看下一节课、在手机上打开校园自建服务、参与 OpenLife 社区。与桌面端共用产品品牌，独立构建和发版。
 
-本分支包括 [Android preview.14](docs/preview-14.md) 和 [iPhone preview.2](docs/ios-preview.md)。两端共用 Rust 校园服务。iPhone 预览包未签名，可先在 Xcode 模拟器中使用离线体验。已有的 Charon 轻量客户端仍由 Olympus 独立维护。
+本分支包括 [Android preview.16](docs/preview-16.md) 和 [iPhone preview.3](docs/ios-preview.md)。两端共用 Rust 校园服务。iPhone 预览包未签名，可先在 Xcode 模拟器中使用离线体验。已有的 Charon 轻量客户端仍由 Olympus 独立维护。
 
 | 想了解什么 | 从哪里开始 |
 | --- | --- |

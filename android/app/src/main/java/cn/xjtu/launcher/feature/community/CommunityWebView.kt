@@ -107,7 +107,6 @@ internal fun CommunityWebView(session: Long, target: Destination, account: Strin
         }
     }
 
-    var writing by remember { mutableStateOf<Int?>(null) }
     fun back() {
         val view = browser
         when {
@@ -151,6 +150,7 @@ internal fun CommunityWebView(session: Long, target: Destination, account: Strin
                 }
             }
         } else {
+            val writer = if (host == openLife && base != null) rememberWriterChrome(base, account) else null
             if (base != null) AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -176,7 +176,7 @@ internal fun CommunityWebView(session: Long, target: Destination, account: Strin
                         layoutParams = android.view.ViewGroup.LayoutParams(-1, -1)
                         settings.useWideViewPort = true
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        if (chat != null) webChromeClient = chat
+                        webChromeClient = chat ?: writer
                         if (software) {
                             setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
                         }
@@ -201,10 +201,6 @@ internal fun CommunityWebView(session: Long, target: Destination, account: Strin
                                 val url = request.url.toString()
                                 if (request.isForMainFrame && url == base + "_community/back") {
                                     home()
-                                    return true
-                                }
-                                if (host == openLife && request.isForMainFrame && url.startsWith(base) && request.url.path == "/write") {
-                                    writing = request.url.getQueryParameter("kind")?.toIntOrNull() ?: -1
                                     return true
                                 }
                                 if (url.startsWith(base)) return false
@@ -263,14 +259,7 @@ internal fun CommunityWebView(session: Long, target: Destination, account: Strin
                     CookieManager.getInstance().setCookie(base, "charon=; Max-Age=0; HttpOnly; Path=/")
                 }
             )
-            val kind = writing
-            if (kind != null && base != null) {
-                OpenLifeWriter(account, kind, base, token) { id ->
-                    writing = null
-                    if (id != null) browser?.loadUrl(base + "article/" + id)
-                }
-            }
-            if (loading && kind == null) {
+            if (loading) {
                 Row(
                     Modifier.padding(20.dp).skinPanel().padding(horizontal = 26.dp, vertical = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

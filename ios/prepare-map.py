@@ -2,17 +2,17 @@
 from pathlib import Path
 import hashlib, os, tempfile, urllib.request, zipfile
 
-name = "Launcher-0.1.0-preview.14-arm64.apk"
-digest = "9bbe73619a7b701a811c973b7a2feca9662ba5a6270764635f18084e03132375"
+name = "Launcher-0.1.0-preview.16-arm64.apk"
+digest = "e47415eb24a7d23653ad85e1248b7066dee8995d5b571622677ecf9be821fb0a"
 build = Path(__file__).resolve().parent / "build"
 build.mkdir(exist_ok=True)
-apk = Path(os.environ.get("LAUNCHER_MAP_APK", Path.home() / "Developer/Task_List/XJTU-Launcher-Mobile/review-28-android" / name))
+apk = Path(os.environ.get("LAUNCHER_MAP_APK", Path.home() / "Developer/Task_List/XJTU-Launcher-Mobile/review-30-android" / name))
 if not apk.exists() and "LAUNCHER_MAP_APK" not in os.environ:
     apk = build / name
     if not apk.exists():
         urllib.request.urlretrieve("https://xjtu-launcher.cn/mobile/preview/" + name, apk)
 if hashlib.sha256(apk.read_bytes()).hexdigest() != digest:
-    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.14 APK.")
+    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.16 APK.")
 with tempfile.TemporaryDirectory(dir=build) as stage, zipfile.ZipFile(apk) as z:
     prefix = "assets/seat-plugin/"
     root = Path(stage) / "plugin"

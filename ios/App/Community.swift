@@ -326,21 +326,21 @@ private struct CommunityWriterRoute: Identifiable {
     let kind: Int
 }
 
-private struct CommunityDraft: Codable, Equatable {
-    static let kinds = ["人物访谈", "个人自述"]
+struct CommunityDraft: Codable {
     var kind: String
-    var title = ""
-    var author = ""
-    var body = ""
+    var title: String
+    var author: String
+    var body: String
+    var tag: String?
+    var lead: String?
+    var ps: String?
 
-    var payload: Self {
-        var result = self
-        result.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        result.author = author.trimmingCharacters(in: .whitespacesAndNewlines)
-        return result
+    var valid: Bool {
+        ["人物访谈", "个人自述"].contains(kind) &&
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        title.utf16.count <= 80 && author.utf16.count <= 20 && body.utf16.count <= 30000
     }
-
-    var emptyBody: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 private final class CommunityPostDelegate: NSObject, URLSessionTaskDelegate {
@@ -350,123 +350,76 @@ private final class CommunityPostDelegate: NSObject, URLSessionTaskDelegate {
     ) async -> URLRequest? { nil }
 }
 
-private struct CommunityWriter: View {
-    @Environment(\.scenePhase) private var scenePhase
-    let key: String
+struct CommunityWriter: View {
+    let account: String
+    let kind: Int
     let port: Int
     let token: UUID
     let close: (Int64?) -> Void
-    @State private var draft: CommunityDraft
+    @State private var draft: CommunityDraft?
     @State private var confirming = false
     @State private var busy = false
-    @State private var sent = false
     @State private var failed = false
+    @State private var loading = true
+    @State private var error: String?
     @State private var exporting = false
+    @State private var markdown = Data()
     @State private var exportError = false
-
-    init(account: String, kind: Int, port: Int, token: UUID, close: @escaping (Int64?) -> Void) {
-        let key = CommunityPreferences(account: account).draftKey
-        self.key = key
-        self.port = port
-        self.token = token
-        self.close = close
-        let saved = UserDefaults.standard.data(forKey: key).flatMap {
-            try? JSONDecoder().decode(CommunityDraft.self, from: $0)
-        }
-        _draft = State(initialValue: saved ?? CommunityDraft(kind: CommunityDraft.kinds[kind == 0 ? 0 : 1]))
-    }
-
-    private func field(_ path: WritableKeyPath<CommunityDraft, String>, limit: Int) -> Binding<String> {
-        Binding(
-            get: { draft[keyPath: path] },
-            set: { value in
-                if value.utf16.count <= limit { draft[keyPath: path] = value }
-            })
-    }
+    @State private var revision = UUID()
+    @State private var cancelled = UUID()
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(spacing: 0) {
                 if failed {
                     Text("未确认发布结果，已保留草稿。请先检查文章列表，避免重复发布。").foregroundStyle(.red)
                 }
-                Picker("分类", selection: $draft.kind) {
-                    ForEach(CommunityDraft.kinds, id: \.self) { Text($0).tag($0) }
-                }.pickerStyle(.segmented)
-                VStack(alignment: .leading) {
-                    TextField("文章标题", text: field(\.title, limit: 80)).font(.headline)
-                    Divider()
-                    TextField("署名（选填，默认游客）", text: field(\.author, limit: 20))
-                    Divider()
-                    TextEditor(text: field(\.body, limit: 30000))
-                        .scrollContentBackground(.hidden)
-                        .overlay(alignment: .topLeading) {
-                            if draft.body.isEmpty {
-                                Text("从一个难忘的瞬间开始…").foregroundStyle(.tertiary)
-                                    .padding(.horizontal, 5).padding(.top, 8).allowsHitTesting(false)
-                            }
-                        }
-                }.padding().glass()
-                HStack {
-                    Text("草稿仅保存在本机 · \(draft.body.utf16.count) / 30000")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("导出 Markdown") { exporting = true }.font(.caption)
+                if let error {
+                    Text(error)
+                    Button("重试") { self.error = nil; loading = true; revision = UUID() }
+                } else if let url = URL(string: "http://127.0.0.1:\(port)/write?kind=\(kind == 0 ? 0 : 1)") {
+                    CommunityBrowser(
+                        entry: url, token: token.uuidString, account: account, chat: false,
+                        back: { if !busy { close(nil) } },
+                        writer: CommunityWriterBridge(
+                            cancelled: cancelled,
+                            export: { data in markdown = data; exporting = true },
+                            confirm: { article in
+                                guard !busy, !failed, !confirming else { return false }
+                                draft = article
+                                confirming = true
+                                return true
+                            }),
+                        loading: $loading, error: $error
+                    ).id(revision).overlay {
+                        if loading || busy { ProgressView(busy ? "发布中" : "正在打开编辑器").padding().glass() }
+                    }
                 }
                 if exportError { Text("导出失败，草稿已保留。").font(.caption).foregroundStyle(.red) }
             }
-            .padding().disabled(busy)
+            .disabled(busy)
             .navigationTitle("写一篇").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("存草稿") {
-                        save()
-                        close(nil)
-                    }.disabled(busy)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(busy ? "发布中" : "发布") { confirming = true }
-                        .disabled(busy || failed || draft.payload.title.isEmpty || draft.emptyBody)
+                    Button("返回") { close(nil) }.disabled(busy)
                 }
             }
-            .alert("公开发布这篇文章？", isPresented: $confirming) {
-                Button("继续编辑", role: .cancel) {}
+            .alert("公开发布这篇文章？", isPresented: $confirming, presenting: draft) { article in
+                Button("继续编辑", role: .cancel) { cancelled = UUID() }
                 Button("确认发布") {
-                    guard !busy else { return }
+                    guard !busy && !failed else { return }
                     busy = true
-                    save()
-                    Task { await publish(draft.payload) }
+                    Task { await publish(article) }
                 }
-            } message: {
-                Text(
-                    "《\(draft.payload.title)》将以“\(draft.payload.author.isEmpty ? "游客" : draft.payload.author)”的署名出现在 OpenLife。"
-                )
+            } message: { article in
+                Text("《\(article.title)》将以“\(article.author.isEmpty ? "游客" : article.author)”的署名出现在 OpenLife。")
             }
             .fileExporter(
-                isPresented: $exporting,
-                document: CommunityMarkdown(
-                    data: Data("# \(draft.title)\n\n\(draft.author)\n\n\(draft.body)".utf8)),
+                isPresented: $exporting, document: CommunityMarkdown(data: markdown),
                 contentType: CommunityMarkdown.type, defaultFilename: "OpenLife.md"
             ) { result in
                 if case .failure = result { exportError = true } else { exportError = false }
             }
-        }
-        .task(id: draft) {
-            do {
-                try await Task.sleep(for: .milliseconds(450))
-                save()
-            } catch {}
-        }
-        .onChange(of: scenePhase) { if $0 != .active { save() } }
-        .onDisappear { save() }
-    }
-
-    private func save() {
-        guard !sent else { return }
-        if draft.payload.title.isEmpty && draft.payload.author.isEmpty && draft.emptyBody {
-            UserDefaults.standard.removeObject(forKey: key)
-        } else if let data = try? JSONEncoder().encode(draft) {
-            UserDefaults.standard.set(data, forKey: key)
         }
     }
 
@@ -497,8 +450,7 @@ private struct CommunityWriter: View {
             else { throw URLError(.badServerResponse) }
             let id = try JSONDecoder().decode(Receipt.self, from: data).id
             guard id > 0, id <= Int64.max - 5 else { throw URLError(.cannotParseResponse) }
-            sent = true
-            UserDefaults.standard.removeObject(forKey: key)
+            UserDefaults.standard.removeObject(forKey: CommunityPreferences(account: account).draftKey)
             // OpenLife reserves the first five reader URLs for built-in articles.
             close(id + 5)
         } catch {

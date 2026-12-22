@@ -315,6 +315,7 @@ private struct PickPhoto: View {
 struct ProfileBackdrop: View {
     let season: Int
     let week: Bool
+    var showScene = true
     @AppStorage("profile.wall.revision") private var revision = 0
     @AppStorage("profile.wall.blur") private var blur = 0.0
     @AppStorage("profile.wall.cover") private var cover = 0.0
@@ -331,7 +332,7 @@ struct ProfileBackdrop: View {
                         .frame(width: g.size.width, height: g.size.height).clipped()
                         .overlay(Color(red: 0.055, green: 0.10, blue: 0.19).opacity(cover))
                 } else if resolved >= 0 {
-                    SceneBackdrop(season: resolved, week: week)
+                    SceneBackdrop(season: resolved, week: week, showScene: showScene)
                 } else {
                     Color(red: 0.94, green: 0.96, blue: 0.98)
                 }

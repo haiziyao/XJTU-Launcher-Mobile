@@ -15,7 +15,15 @@ xcrun vtool -show-build "$app/Launcher" | grep -E 'platform IOS$'
 test "$(xcrun lipo -archs "$app/Launcher")" = arm64
 test ! -e "$app/embedded.mobileprovision"
 test ! -e "$app/_CodeSignature"
-test -s "$app/NOTICE.txt"
+cmp ../android/app/src/main/assets/openlife/NOTICE.txt "$app/NOTICE.txt"
+python3 - "$app/Launcher" <<'PYTHON'
+from pathlib import Path
+import sys
+binary = Path(sys.argv[1]).read_bytes()
+for filename in ("writer.html","writer.js"):
+    if (Path("../android/app/src/main/assets/openlife") / filename).read_bytes() not in binary:
+        raise SystemExit(f"Missing bundled editor file {filename}")
+PYTHON
 diff -qr build/seat-plugin "$app/seat-plugin"
 test -s "$app/seat-plugin/vendor/three/three.min.js"
 stage=$(mktemp -d "$PWD/build/preview.XXXXXXXX")
@@ -41,7 +49,7 @@ assert app["CFBundleSupportedPlatforms"] == ["iPhoneOS"]
 manifest = dict(platform="ios", channel="preview", applicationId=app["CFBundleIdentifier"],
     versionName=sys.argv[2], versionCode=int(app["CFBundleVersion"]),
     minimumOSVersion=app["MinimumOSVersion"], architecture="arm64", signed=False,
-    notes="加入钱学森图书馆 2D/3D 地图、选座推荐、写作草稿、字体分区与壁纸调节。离线空座为示例，不会提交预约。未签名 IPA，需自行签名后安装，暂未通过真机校园账号验证。",
+    notes="同步 Android 预览版 16 的座位状态与重查、跨楼层搜索、Markdown 编辑器、考试日期和首页季节图。离线空座为示例，不会提交预约。未签名 IPA，需自行签名后安装，暂未通过真机校园账号验证。",
     url="https://xjtu-launcher.cn/mobile/ios/preview/"+ipa.name,
     bytes=ipa.stat().st_size, sha256=hashlib.sha256(ipa.read_bytes()).hexdigest())
 Path("latest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")

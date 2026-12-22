@@ -54,6 +54,16 @@ private actor Fixture {
 @main
 struct SessionCheck {
     @MainActor static func main() async throws {
+        let exams = try CampusPage(query: .exams, response: ["items": [
+            ["course": "离线考试", "date": "2026/09/07 00:00:00",
+             "time": "2026-09-07 09:00–11:00（第 1 场）", "location": "示例教室"],
+            ["course": "待定", "date": "2026-02-30 08:00:00"],
+        ]])
+        precondition(exams.rows.first?.event?.day == CampusDay.term)
+        precondition(exams.rows.first?.event?.time == "09:00–11:00")
+        precondition(exams.rows.first?.event?.detail == "示例教室")
+        precondition(exams.rows.last?.event == nil)
+        print("PASS exam dates, repeated date in time range, location and invalid date")
         let fixture = Fixture()
         let store = MemoryProfile()
         let model = SchoolSession(store: store, transport: { try await fixture.request($0) })

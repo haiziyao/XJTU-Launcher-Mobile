@@ -37,7 +37,7 @@ struct SeatMapView: UIViewRepresentable {
   }
   func updateUIView(_ web: WKWebView, context: Context) { context.coordinator.owner = self }
   static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
-    coordinator.pending?.cancel()
+    coordinator.pending.values.forEach { $0.cancel() }
     web.navigationDelegate = nil
     web.stopLoading()
   }
@@ -45,7 +45,7 @@ struct SeatMapView: UIViewRepresentable {
   @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
     var owner: SeatMapView
     var entry: URL?
-    var pending: Task<Void, Never>?
+    var pending: [Int: Task<Void, Never>] = [:]
     init(_ owner: SeatMapView) { self.owner = owner }
 
     func webView(
@@ -91,8 +91,10 @@ struct SeatMapView: UIViewRepresentable {
             completionHandler: nil)
           return
         }
-        pending?.cancel()
-        pending = Task { @MainActor [weak web] in
+        // Each page request owns a separate reply, including across floor changes.
+        guard pending[id] == nil else { return }
+        pending[id] = Task { @MainActor [weak web, weak self] in
+          defer { self?.pending[id] = nil }
           var free: Any = NSNull()
           var needsLogin = false
           do {

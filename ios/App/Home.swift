@@ -22,7 +22,7 @@ struct Home: View {
     var body: some View {
         GeometryReader { geo in
             let narrow = geo.size.height < 575
-            VStack(spacing: narrow ? 8 : 18) {
+            VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("今天").profileTitle()
@@ -44,7 +44,7 @@ struct Home: View {
                     } else {
                         SymbolButton(symbol: "bell", title: "今日日程") { panel = .agenda(model.today) }
                     }
-                }.padding(.horizontal, 4)
+                }.padding(.horizontal, 4).padding(.bottom, narrow ? 8 : 18)
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
                         ForEach(enabled, id: \.self) { i in
@@ -82,7 +82,7 @@ struct Home: View {
                     .frame(height: max(214, min(370, geo.size.height - (narrow ? 192 : 243))))
                     .clipped()
                 }.glass()
-                Spacer(minLength: 0)
+                HomeSeasonScene().padding(.horizontal, -16)
                 GeometryReader { g in
                     HStack(spacing: 0) {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -136,6 +136,41 @@ struct Home: View {
     }
 }
 
+// The flexible slot is bounded by the fixed widget and the shortcut dock.
+private struct HomeSeasonScene: View {
+    @AppStorage("season") private var season = 0
+    @AppStorage("profile.wall.custom") private var custom = false
+    @AppStorage("profile.wall.blur") private var blur = 0.0
+    @EnvironmentObject private var model: CalendarModel
+
+    var body: some View {
+        GeometryReader { geometry in
+            let mode = ProfileSeason.resolved(season, date: Day.date(model.today))
+            if !custom, mode >= 0, geometry.size.height > 0,
+                let url = Bundle.main.url(forResource: "scene_\(mode)", withExtension: "webp"),
+                let image = UIImage(contentsOfFile: url.path)
+            {
+                let size = geometry.size
+                let scale = max(size.width / image.size.width, size.height / image.size.height)
+                let width = image.size.width * scale
+                let height = image.size.height * scale
+                let x = mode == 1 ? 0.65 : mode == 2 ? 0.15 : 0.5
+                let y = mode == 1 ? 0.7 : mode == 2 ? 0.6 : 0.48
+                Image(uiImage: image).resizable()
+                    .frame(width: width, height: height)
+                    .offset(x: (size.width - width) * x, y: (size.height - height) * y)
+                    .blur(radius: blur)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    .clipped()
+                    .mask(LinearGradient(stops: [
+                        .init(color: .clear, location: 0), .init(color: .black, location: 0.08),
+                        .init(color: .black, location: 0.92), .init(color: .clear, location: 1),
+                    ], startPoint: .top, endPoint: .bottom))
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 private struct HomeEvents: View {
     @EnvironmentObject var model: CalendarModel
     let exams: Bool
@@ -180,7 +215,7 @@ private struct HomeDeadline: View {
     private var due: String {
         let days = row.day - today
         let label = days == 0 ? "今天" : days == 1 ? "明天" : Day.label(row.day)
-        let time = row.time?.prefix { $0.isNumber || $0 == ":" }.prefix(5) ?? ""
+        let time = row.exam ? (row.time ?? "") : String((row.time ?? "").prefix(5))
         return time.isEmpty ? label : label + " " + time
     }
 

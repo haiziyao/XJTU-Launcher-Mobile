@@ -180,16 +180,28 @@ struct CampusPage {
                     ])
             case .exams:
                 let title = try required("course")
-                let day = try required("date")
+                let rawDay = try required("date").trimmingCharacters(in: .whitespacesAndNewlines)
+                let prefix = String(rawDay.prefix(10)).replacingOccurrences(of: "/", with: "-")
+                let parsed = date.date(from: prefix).flatMap { date.string(from: $0) == prefix ? $0 : nil }
+                let day = parsed == nil ? rawDay : prefix
+                let time = text("time").flatMap { raw -> String? in
+                    guard parsed != nil else { return raw }
+                    var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if value.prefix(10).replacingOccurrences(of: "/", with: "-") == day {
+                        value.removeFirst(10)
+                    }
+                    let range = value.prefix { $0 != "(" && $0 != "（" }.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return range.isEmpty ? nil : range
+                }
                 return CampusRecord(
-                    title: title, detail: join(day, text("time"), text("location")),
+                    title: title, detail: join(day, time, text("location")),
                     fields: [
-                        ("日期", day), ("时间", text("time") ?? "待定"), ("考场", text("location") ?? "待定"),
+                        ("日期", day), ("时间", time ?? "待定"), ("考场", text("location") ?? "待定"),
                         ("座位", text("seat") ?? "未提供"),
                     ],
-                    event: date.date(from: day).map {
+                    event: parsed.map {
                         Reminder(title: title, day: CampusDay.index($0), exam: true,
-                                 time: text("time"), detail: text("location"))
+                                 time: time, detail: text("location"))
                     })
             case .homework:
                 let title = try required("title")

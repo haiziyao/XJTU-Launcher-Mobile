@@ -1,126 +1,85 @@
 package cn.xjtu.launcher.feature.community
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.*
+import android.net.Uri
+import android.webkit.*
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import cn.xjtu.launcher.design.*
-import cn.xjtu.launcher.design.components.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
-internal fun publishArticle(base: String, token: String, payload: JSONObject): Long {
-    require(base.matches(Regex("http://127[.]0[.]0[.]1:[0-9]+/")))
-    val connection = URL(base + "api/posts").openConnection() as HttpURLConnection
-    try {
-        val bytes = payload.toString().toByteArray()
-        connection.apply {
-            instanceFollowRedirects = false
-            connectTimeout = 5000
-            readTimeout = 30000
-            requestMethod = "POST"
-            doOutput = true
-            setRequestProperty("Cookie", "charon=$token")
-            setRequestProperty("Origin", base.removeSuffix("/"))
-            setRequestProperty("Content-Type", "application/json")
-            setFixedLengthStreamingMode(bytes.size)
-        }
-        connection.outputStream.use { it.write(bytes) }
-        check(connection.responseCode in 200..299)
-        return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-            .getLong("id").also { check(it > 0) }
-    } finally {
-        connection.disconnect()
-    }
-}
-
+// Only the bundled writer may request a draft or a system file dialog.
 @Composable
-internal fun OpenLifeWriter(account: String, initial: Int, base: String, token: String, close: (Long?) -> Unit) {
-    val context = LocalContext.current
-    val prefs = remember(account) { CommunityPreferences(context, account) }
-    val draft = remember(prefs) { prefs.draft() }
-    val kinds = listOf("人物访谈", "个人自述")
-    var kind by remember { mutableStateOf(draft.optString("kind", kinds.getOrNull(initial) ?: kinds.last())) }
-    var title by remember { mutableStateOf(draft.optString("title")) }
-    var author by remember { mutableStateOf(draft.optString("author")) }
-    var body by remember { mutableStateOf(draft.optString("body")) }
-    var confirm by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+internal fun rememberWriterChrome(base: String, account: String): WebChromeClient {
+    val ctx = LocalContext.current
+    val prefs = remember(account) { CommunityPreferences(ctx, account) }
     val scope = rememberCoroutineScope()
-    val look = LocalLook.current
-    fun payload() = JSONObject().put("title", title.trim()).put("body", body)
-        .put("kind", kind).put("author", author.trim())
-    fun save() = prefs.saveDraft(if (title.isBlank() && body.isBlank() && author.isBlank()) null else payload())
-    fun leave() { if (!busy) { save(); close(null) } }
-    LaunchedEffect(title, body, author, kind) { delay(450); save() }
-    Dialog(::leave, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = look.milk.copy(alpha = 1f), contentColor = profileInk) {
-            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LauncherIconButton(::leave) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") }
-                    Text("写一篇", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    LauncherTextButton(::leave, enabled = !busy) { Text("存草稿") }
-                    LauncherButton({ confirm = true }, enabled = !busy && title.isNotBlank() && body.isNotBlank()) {
-                        Text(if (busy) "发布中" else "发布")
-                    }
+    var pendingImport by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var pendingExport by remember { mutableStateOf<String?>(null) }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pendingImport?.onReceiveValue(uri?.let { arrayOf(it) })
+        pendingImport = null
+    }
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        val contents = pendingExport
+        pendingExport = null
+        if (contents != null && uri != null) scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { it.write(contents.toByteArray()) }
+                }.isSuccess
+            }
+            Toast.makeText(ctx, if (saved) "已导出" else "导出失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+    DisposableEffect(base) {
+        onDispose { pendingImport?.onReceiveValue(null); pendingImport = null }
+    }
+    return remember(base, account) {
+        object : WebChromeClient() {
+            private fun writer(url: String?) = url?.substringBefore('#')?.substringBefore('?') == base + "write"
+
+            override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+                val value = defaultValue.orEmpty()
+                if (!writer(url) || !writer(view.url) || value.length > 512000) {
+                    result.cancel()
+                    return true
                 }
-                if (failed) Text("未确认发布结果，已保留草稿。请先检查文章列表，避免重复发布。", color = MaterialTheme.colorScheme.error)
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        kinds.forEach { item -> FilterChip(item == kind, { kind = item }, { Text(item) }, enabled = !busy) }
+                val reply = runCatching {
+                    when (message) {
+                        "ol.read" -> {
+                            val data = prefs.draft()
+                            if (data.opt("kind") is String) data.put("kind", if (data.optString("kind") == "人物访谈") 0 else 1)
+                            if (data.length() == 0) "null" else data.toString()
+                        }
+                        "ol.save" -> {
+                            val data = JSONObject(value)
+                            require(data.opt("raw") is String && data.optInt("kind", -1) in 0..1)
+                            prefs.saveDraft(data)
+                            "ok"
+                        }
+                        "ol.clear" -> { prefs.saveDraft(null); "ok" }
+                        "ol.export" -> {
+                            pendingExport = value
+                            export.launch("OpenLife.md")
+                            "ok"
+                        }
+                        else -> null
                     }
-                    Column(Modifier.fillMaxWidth().skinPanel(strong = true).padding(8.dp)) {
-                        val fields = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = look.accent, unfocusedIndicatorColor = look.mist,
-                            focusedTextColor = profileInk, unfocusedTextColor = profileInk, cursorColor = look.accent)
-                        TextField(title, { if (it.length <= 80) title = it }, Modifier.fillMaxWidth(),
-                            colors = fields, enabled = !busy, singleLine = true, placeholder = { Text("文章标题") })
-                        TextField(author, { if (it.length <= 20) author = it }, Modifier.fillMaxWidth(),
-                            colors = fields, enabled = !busy, singleLine = true, placeholder = { Text("署名（选填，默认游客）") })
-                        TextField(body, { if (it.length <= 30000) body = it }, Modifier.fillMaxWidth(),
-                            colors = fields, enabled = !busy, minLines = 9, placeholder = { Text("从一个难忘的瞬间开始…") })
-                    }
-                    Text("草稿仅保存在本机 · ${body.length} / 30000", Modifier.padding(10.dp))
-                }
+                }.getOrNull()
+                if (reply == null) result.cancel() else result.confirm(reply)
+                return true
+            }
+
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                if (!writer(view.url) || pendingImport != null) return false
+                pendingImport = callback
+                try { importer.launch(arrayOf("text/*", "application/octet-stream")) }
+                catch (_: Exception) { pendingImport = null; callback.onReceiveValue(null) }
+                return true
             }
         }
-        if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-            title = { Text("公开发布这篇文章？") },
-            text = { Text("《$title》将以“${author.trim().ifBlank { "游客" }}”的署名出现在 OpenLife。") },
-            dismissButton = { LauncherTextButton({ confirm = false }) { Text("继续编辑") } },
-            confirmButton = {
-                LauncherButton({
-                    if (!busy) {
-                        confirm = false
-                        busy = true
-                        failed = false
-                        save()
-                        val request = payload()
-                        scope.launch {
-                            try {
-                                val id = withContext(Dispatchers.IO) { publishArticle(base, token, request) }
-                                prefs.saveDraft(null)
-                                close(id)
-                            } catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { failed = true }
-                            finally { busy = false }
-                        }
-                    }
-                }) { Text("确认发布") }
-            })
     }
 }

@@ -83,9 +83,6 @@ fun Today(
     Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
         // Keep the shortcut dock reachable when a six-row month or large type needs scrolling.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            if (look.season >= 0 && !look.hasImage) {
-                SeasonScene(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 240.dp).fillMaxHeight(.31f))
-            }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)) {
                 Row(Modifier.padding(horizontal = 19.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -130,7 +127,10 @@ fun Today(
                         }
                     }
                 }
-
+                // Only use the space left by the fixed widget, above the dock.
+                if (look.season >= 0 && !look.hasImage) {
+                    SeasonScene(Modifier.fillMaxWidth().weight(1f), home = true)
+                }
             }
         }
         if (shortcut != null) {

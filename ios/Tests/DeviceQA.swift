@@ -26,6 +26,7 @@ final class DeviceQA: XCTestCase {
       b.tap()
     }
     shot("map2D")
+    XCTAssertTrue(app.staticTexts["二层分区"].waitForExistence(timeout: 4))
     app.switches["3D"].tap()
     sleep(6)
     shot("map3D")
@@ -42,6 +43,28 @@ final class DeviceQA: XCTestCase {
     XCTAssertTrue(app.alerts["示例座位"].exists)
     app.alerts.firstMatch.buttons.firstMatch.tap()
   }
+  @MainActor func testCrossFloor() {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["-demo"]
+    app.launch()
+    let library = app.buttons.matching(NSPredicate(format: "label CONTAINS '图书馆'")).firstMatch
+    XCTAssertTrue(library.waitForExistence(timeout: 8))
+    library.tap()
+    XCTAssertTrue(app.staticTexts["二层分区"].waitForExistence(timeout: 10))
+    let input = app.descendants(matching: .any).matching(NSPredicate(format: "label == '输入座号'")).firstMatch
+    input.tap()
+    app.typeText("X065")
+    XCTAssertTrue(app.buttons["查找"].waitForExistence(timeout: 4))
+    app.buttons["查找"].tap()
+    XCTAssertTrue(app.buttons["预约此座位"].waitForExistence(timeout: 10))
+    sleep(2)
+    let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    shot.name = "cross"; shot.lifetime = .keepAlways; add(shot)
+    app.buttons["预约此座位"].tap()
+    XCTAssertTrue(app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'X065'")).firstMatch.waitForExistence(timeout: 4))
+  }
+
   @MainActor func testFlow() {
     continueAfterFailure = false
     let app = XCUIApplication()
@@ -73,7 +96,12 @@ final class DeviceQA: XCTestCase {
     app.launch()
     tap("离线体验")
     check("今天")
-    tap("待办")
+    for label in ["日历", "微课表", "待办"] {
+      tap(label)
+      sleep(1)
+      let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+      shot.name = label; shot.lifetime = .keepAlways; add(shot)
+    }
     tap("添加")
     let field = app.textFields.firstMatch
     field.tap()

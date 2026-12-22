@@ -1,5 +1,5 @@
 //! WKWebView cannot intercept HTTP resources. Serve the same packaged clients
-//! as Android. The native writer and packaged clients use only the APIs below.
+//! as Android. The bundled writer and packaged clients use only the APIs below.
 use super::{Method, Request, Response, StatusCode, header};
 use axum::body::Body;
 use sha2::{Digest, Sha256};
@@ -44,7 +44,9 @@ pub(super) fn local(
         .header(header::REFERRER_POLICY, "no-referrer")
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CONNECTION, "close");
-    let (mime, body) = if host == CHAT && path == "/" || host == LIFE && (path == "/" || article) {
+    let (mime, body) = if host == CHAT && path == "/"
+        || host == LIFE && (path == "/" || path == "/write" || article)
+    {
         static SEQ: AtomicU64 = AtomicU64::new(0);
         let nonce = format!(
             "{:x}",
@@ -53,8 +55,9 @@ pub(super) fn local(
                 .chain_update(SEQ.fetch_add(1, Ordering::Relaxed).to_le_bytes())
                 .finalize()
         );
+        let connect = if path == "/write" { "'none'" } else { "'self'" };
         builder = builder.header(header::CONTENT_SECURITY_POLICY, format!(
-            "default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            "default-src 'none'; script-src 'nonce-{nonce}'; connect-src {connect}; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         ));
         let doc = if host == CHAT {
             format!(
@@ -62,7 +65,12 @@ pub(super) fn local(
             )
         } else {
             // The isolated WKWebView seeds reader preferences before browse.js executes.
-            asset!("openlife/index.html")
+            let template = if path == "/write" {
+                asset!("openlife/writer.html")
+            } else {
+                asset!("openlife/index.html")
+            };
+            template
                 .replace("__READER__", "")
                 .replace("__NONCE__", &nonce)
                 .replace("__SEASON__", THEME)
@@ -72,6 +80,7 @@ pub(super) fn local(
         let data = match (host, path) {
             (CHAT, "/_community/chat.js") => asset!("community/chat.js"),
             (CHAT, "/_community/chat.css") => asset!("community/chat.css"),
+            (LIFE, "/_reader/writer.js") => asset!("openlife/writer.js"),
             (LIFE, "/_reader/browse.js") => asset!("openlife/browse.js"),
             (LIFE, "/_reader/home.css") => asset!("openlife/home.css"),
             (LIFE, "/_reader/story.css") => asset!("openlife/story.css"),
@@ -106,12 +115,21 @@ mod tests {
             .unwrap()
     }
     #[test]
-    fn native_writer_only_needs_openlife_post() {
+    fn bundled_writer_only_on_openlife() {
         let req = request("/api/posts", Method::POST);
         assert!(local(LIFE, &req, "test").unwrap().is_none());
         assert!(local(CHAT, &req, "test").is_err());
         let script = format!("/assets/{}/writer.js", "a".repeat(64));
-        for path in ["/api/posts", "/write?kind=1", &script] {
+        for path in ["/write?kind=1", "/_reader/writer.js"] {
+            assert!(
+                local(LIFE, &request(path, Method::GET), "test")
+                    .unwrap()
+                    .is_some()
+            );
+            assert!(local(CHAT, &request(path, Method::GET), "test").is_err());
+            assert!(local(LIFE, &request(path, Method::POST), "test").is_err());
+        }
+        for path in ["/api/posts", &script] {
             assert!(local(LIFE, &request(path, Method::GET), "test").is_err());
         }
     }
@@ -120,6 +138,7 @@ mod tests {
     async fn only_packaged_documents_and_expected_api_routes() {
         for (host, path) in [
             (LIFE, "/article/15"),
+            (LIFE, "/write?kind=1"),
             (LIFE, "/?saved=1"),
             (CHAT, "/?channel=lobby"),
         ] {
@@ -138,6 +157,10 @@ mod tests {
             )
             .unwrap();
             assert!(!text.contains("synthetic-secret") && !text.contains("__NONCE__"));
+            if path.starts_with("/write") {
+                assert!(csp.contains("connect-src 'none'"));
+                assert!(text.contains("/_reader/writer.js"));
+            }
             let nonce = csp
                 .split("nonce-")
                 .nth(1)

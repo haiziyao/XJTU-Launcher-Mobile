@@ -211,7 +211,7 @@ private struct Dashboard: View {
             dock
         }
         .padding(.bottom, 4)
-        .background { ProfileBackdrop(season: season, week: tab == 1).ignoresSafeArea() }
+        .background { ProfileBackdrop(season: season, week: tab == 1, showScene: tab != 0).ignoresSafeArea() }
         .foregroundStyle(ink).tint(rose)
         .sheet(item: $panel) { route in
             Group {
@@ -248,6 +248,7 @@ private struct Dashboard: View {
 struct SceneBackdrop: View {
     let season: Int
     let week: Bool
+    var showScene = true
     var body: some View {
         GeometryReader { g in
             let sky = [Color.pink, .mint, .orange, .blue][min(3, max(0, season))]
@@ -259,7 +260,7 @@ struct SceneBackdrop: View {
                 RadialGradient(
                     colors: [sky.opacity(0.23), .clear], center: .topTrailing, startRadius: 0,
                     endRadius: g.size.width)
-                if let path = Bundle.main.path(forResource: "scene_\(season)", ofType: "webp"),
+                if showScene, let path = Bundle.main.path(forResource: "scene_\(season)", ofType: "webp"),
                     let image = UIImage(contentsOfFile: path)
                 {
                     Image(uiImage: image).resizable().scaledToFill()
