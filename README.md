@@ -19,7 +19,7 @@ Android 登录成功后会在设备上加密保存登录信息和最近六周课
 | [ios/](ios/) | SwiftUI、UniFFI、Xcode 工程 | [模拟器与打包](docs/ios-preview.md) |
 | [rust/](rust/) | 两端共享的校园查询、课表缓存与 Charon 服务 | [课表实现](rust/src/timetable.rs) · [离线测试](rust/src/timetable/tests.rs) |
 
-构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.2.0`。图书馆地图资源单独提供，部分预约和换座功能还依赖本地 Core 补丁。直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
+构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.2.0`。公开仓库和 GitHub Actions 构建均不含图书馆地图资源。地图由本地打包时单独提供，部分预约和换座功能还依赖本地 Core 补丁。直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
 
 开发和测试请使用合成数据，避免提交凭据、签名文件、真实校园响应或个人信息。新增功能请遵循[错误提示、错误码与授权上报约定](docs/error-reporting.md)。
 

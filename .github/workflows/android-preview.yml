@@ -41,19 +41,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '23'
-      - name: Prepare ARM64 toolchain and licensed map
+      - name: Prepare ARM64 toolchain
         working-directory: mobile
         run: |
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
-          python3 -I ios/prepare-map.py
-          mkdir "$RUNNER_TEMP/map"
-          mv ios/build/seat-plugin "$RUNNER_TEMP/map/"
       - name: Build and test without preview secrets
         working-directory: mobile/android
         run: |
-          ./gradlew --no-daemon -PpreviewCode="$CODE" -PseatPluginAssets="$RUNNER_TEMP/map" testDebugUnitTest assembleDebug
+          ./gradlew --no-daemon -PpreviewCode="$CODE" testDebugUnitTest assembleDebug
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              if any(path.startswith("assets/seat-plugin/") for path in apk.namelist()):
+                  raise SystemExit("Private map assets in public build")
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ephemeral-debug-not-for-updates
@@ -76,7 +79,7 @@ jobs:
         env:
           CODE: ${{ inputs.preview_code }}
         run: |
-          sdkmanager 'build-tools;35.0.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;35.0.0'
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/aapt" dump badging input/app-debug.apk > "$RUNNER_TEMP/badging"
           grep -F "package: name='cn.xjtu.launcher.preview' versionCode='$CODE' versionName='0.1.0-preview.$CODE'" "$RUNNER_TEMP/badging"

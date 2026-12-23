@@ -1,6 +1,6 @@
 """Stage the same licensed map and notices as the verified Android preview."""
 from pathlib import Path
-import hashlib, os, tempfile, urllib.request, zipfile
+import hashlib, os, tempfile, zipfile
 
 name = "Launcher-0.1.0-preview.16-arm64.apk"
 digest = "e47415eb24a7d23653ad85e1248b7066dee8995d5b571622677ecf9be821fb0a"
@@ -10,7 +10,12 @@ apk = Path(os.environ.get("LAUNCHER_MAP_APK", Path.home() / "Developer/Task_List
 if not apk.exists() and "LAUNCHER_MAP_APK" not in os.environ:
     apk = build / name
     if not apk.exists():
-        urllib.request.urlretrieve("https://xjtu-launcher.cn/mobile/preview/" + name, apk)
+        out = build / "seat-plugin"
+        out.mkdir(exist_ok=True)
+        if any(out.iterdir()):
+            raise SystemExit("Existing map assets found. Set LAUNCHER_MAP_APK to verify their source or move them out of build/seat-plugin.")
+        print("No local map package. Building without a seat map.")
+        raise SystemExit(0)
 if hashlib.sha256(apk.read_bytes()).hexdigest() != digest:
     raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.16 APK.")
 with tempfile.TemporaryDirectory(dir=build) as stage, zipfile.ZipFile(apk) as z:

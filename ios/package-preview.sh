@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 prepare-map.py
+test -s build/seat-plugin/index.html || { echo "Preview packaging requires a local map package (LAUNCHER_MAP_APK)."; exit 1; }
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 ./check.sh
 ./rust/build-release.sh
