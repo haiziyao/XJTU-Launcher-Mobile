@@ -18,3 +18,24 @@ xcuserdata/
 .env
 .env.*
 !.env.example
+
+# Local signing and service credentials
+*.p8
+*.pem
+*.key
+*.pfx
+*.provisionprofile
+keystore.properties
+signing.properties
+secrets.properties
+google-services.json
+GoogleService-Info.plist
+
+# Local tests, captures and separately supplied map assets
+__pycache__/
+*.pyc
+*.log
+*.har
+*.xcarchive/
+*.xcresult/
+android/app/src/main/assets/seat-plugin/

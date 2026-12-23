@@ -1,0 +1,56 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="384" android:viewportHeight="384">
+    <!-- Artwork in the central 72 dp. The launcher supplies the outer mask. -->
+    <group android:translateX="64" android:translateY="64">
+        <path android:pathData="M61,67 a18,18 0,0 1,36 0 V114 a18,18 0,0 1,-36 0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="61" android:startY="49" android:endX="71.08" android:endY="132"
+                    android:startColor="#925aff" android:endColor="#663bfa" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M110,88 a18,18 0,0 1,36 0 V114 a18,18 0,0 1,-36 0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="110" android:startY="70" android:endX="120.08" android:endY="132"
+                    android:startColor="#1ddacc" android:endColor="#00a9ad" />
+            </aapt:attr>
+        </path>
+        <path android:pathData="M159,77 a18,18 0,0 1,36 0 V114 a18,18 0,0 1,-36 0 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="159" android:startY="59" android:endX="169.08" android:endY="132"
+                    android:startColor="#ffda45" android:endColor="#ffa309" />
+            </aapt:attr>
+        </path>
+        <group android:translateY="1">
+            <path android:pathData="M51 159L76 188M76 159L51 188"
+                android:strokeWidth="11.5" android:strokeLineCap="round" android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:startX="51" android:startY="159" android:endX="58" android:endY="188"
+                        android:startColor="#ff5369" android:endColor="#ff3851" />
+                </aapt:attr>
+            </path>
+            <path android:pathData="M113 159V177C113 192 93 192 92 180"
+                android:strokeWidth="11.5" android:strokeLineCap="round" android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:startX="92" android:startY="159" android:endX="97.88" android:endY="188"
+                        android:startColor="#ff9931" android:endColor="#ff741c" />
+                </aapt:attr>
+            </path>
+            <path android:pathData="M133 159H161M147 159V188"
+                android:strokeWidth="11.5" android:strokeLineCap="round" android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:startX="133" android:startY="159" android:endX="140.84" android:endY="188"
+                        android:startColor="#34d68c" android:endColor="#08b774" />
+                </aapt:attr>
+            </path>
+            <path android:pathData="M177 159V175C177 193 204 193 204 175V159"
+                android:strokeWidth="11.5" android:strokeLineCap="round" android:strokeLineJoin="round">
+                <aapt:attr name="android:strokeColor">
+                    <gradient android:startX="177" android:startY="159" android:endX="184.56" android:endY="189"
+                        android:startColor="#4b9eff" android:endColor="#2770ff" />
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
+</vector>

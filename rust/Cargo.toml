@@ -1,0 +1,42 @@
+[package]
+name = "xjtu-launcher-mobile"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+jni = { version = "0.21.1", optional = true }
+scraper = { version = "0.24", default-features = false }
+regex = "1"
+url = "2"
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+xjtu-login-core = { version = "=0.2.0", features = ["service"] }
+
+base64 = "0.22"
+sha2 = "0.10"
+zeroize = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies.charon-core]
+optional = true
+package = "xjtu-charon-core"
+path = "../../xjtu-olympus/charon/core"
+features = ["atlas"]
+
+[dependencies.charon-transport]
+optional = true
+path = "../../xjtu-olympus/charon/transport"
+
+[dependencies.axum]
+optional = true
+version = "0.8"
+
+[features]
+default = ["android-bridge"]
+android-bridge = ["dep:jni", "live-services"]
+live-services = ["dep:charon-core", "dep:charon-transport", "dep:axum"]
+offline-demo = []

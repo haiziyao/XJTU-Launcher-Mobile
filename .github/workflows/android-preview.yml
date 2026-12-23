@@ -1,0 +1,109 @@
+name: Android preview
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'rust/**', 'ios/prepare-map.py', '.github/workflows/android-preview.yml']
+  workflow_dispatch:
+    inputs:
+      preview_code:
+        description: 'Version code above the last published preview (23 or earlier not allowed)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CODE: ${{ inputs.preview_code || '24' }}
+      OLYMPUS_REV: ${{ vars.OLYMPUS_REV || 'df7fbefd5f0089349499529504d7b498310eb864' }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ $CODE =~ ^[1-9][0-9]{1,8}$ && $CODE -gt 23 ]] || exit 1
+          [[ $OLYMPUS_REV =~ ^[0-9a-f]{40}$ ]] || { echo 'Set OLYMPUS_REV to a published commit SHA'; exit 1; }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: mobile
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: haiziyao/xjtu-olympus
+          ref: ${{ env.OLYMPUS_REV }}
+          path: xjtu-olympus
+          persist-credentials: false
+          token: ${{ secrets.OLYMPUS_READ_TOKEN || github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '23'
+      - name: Prepare ARM64 toolchain and licensed map
+        working-directory: mobile
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+          python3 -I ios/prepare-map.py
+          mkdir "$RUNNER_TEMP/map"
+          mv ios/build/seat-plugin "$RUNNER_TEMP/map/"
+      - name: Build and test without preview secrets
+        working-directory: mobile/android
+        run: |
+          ./gradlew --no-daemon -PpreviewCode="$CODE" -PseatPluginAssets="$RUNNER_TEMP/map" testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ephemeral-debug-not-for-updates
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    environment: android-preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ephemeral-debug-not-for-updates
+          path: input
+      - name: Check package and version
+        env:
+          CODE: ${{ inputs.preview_code }}
+        run: |
+          sdkmanager 'build-tools;35.0.0'
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging input/app-debug.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='cn.xjtu.launcher.preview' versionCode='$CODE' versionName='0.1.0-preview.$CODE'" "$RUNNER_TEMP/badging"
+          echo "APK=Launcher-0.1.0-preview.$CODE-arm64.apk" >> "$GITHUB_ENV"
+      - name: Replace temporary signature and verify Preview 19 identity
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/preview.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+          unset KEYSTORE_B64
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$APK" input/app-debug.apk
+          unset STORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          "$signer" verify --print-certs "$APK" > "$RUNNER_TEMP/certs"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: e313e8a7075833557c218d4303039230bfcc8da052c162f8e8d4ff3724a78555' "$RUNNER_TEMP/certs"
+          sha256sum "$APK" > "$APK.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-preview-${{ inputs.preview_code }}
+          path: |
+            Launcher-*.apk
+            Launcher-*.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
