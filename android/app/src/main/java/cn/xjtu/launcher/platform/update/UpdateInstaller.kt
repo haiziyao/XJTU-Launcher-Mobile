@@ -44,11 +44,17 @@ internal fun verifyArchive(
 }
 
 internal val Context.updates get() = getSharedPreferences("updates", Context.MODE_PRIVATE)
+internal const val INSTALL_SESSION = "installSession"
+internal const val INSTALL_NOTICE = "installNotice"
+internal enum class InstallNotice(val message: String) {
+    Cancelled("已取消安装，需要时可以重新检查。"),
+    Failed("未能安装，请重新检查更新。")
+}
 
 internal fun notifyUpdated(context: Context) {
     val target = context.updates.getInt("target", 0)
     if (target > 0 && target == BuildConfig.VERSION_CODE) {
-        context.updates.edit().remove("target").apply()
+        context.updates.edit().remove("target").remove(INSTALL_SESSION).remove(INSTALL_NOTICE).apply()
         Toast.makeText(context, "已更新至 ${BuildConfig.VERSION_NAME}", Toast.LENGTH_LONG).show()
     }
 }
@@ -68,13 +74,17 @@ internal fun installUpdate(context: Context, file: File, release: UpdateRelease)
             // PackageInstaller supplies the status extras, including the confirmation Intent.
             val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
             val callback = PendingIntent.getBroadcast(
-                context, id, Intent(context, UpdateReceiver::class.java), mutable
+                context, id, Intent(context, UpdateReceiver::class.java)
+                    .putExtra(PackageInstaller.EXTRA_SESSION_ID, id), mutable
             )
-            check(context.updates.edit().putInt("target", release.code).commit())
+            check(context.updates.edit().putInt("target", release.code).putInt(INSTALL_SESSION, id)
+                .remove(INSTALL_NOTICE).commit())
             session.commit(callback.intentSender)
         }
     } catch (e: Exception) {
-        context.updates.edit().remove("target").apply()
+        if (context.updates.getInt(INSTALL_SESSION, -1) == id) {
+            context.updates.edit().remove("target").remove(INSTALL_SESSION).apply()
+        }
         runCatching { installer.abandonSession(id) }
         throw e
     }

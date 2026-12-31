@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 60
     env:
       CODE: ${{ inputs.preview_code || '24' }}
-      OLYMPUS_REV: ${{ vars.OLYMPUS_REV || 'df7fbefd5f0089349499529504d7b498310eb864' }}
+      OLYMPUS_REV: ${{ vars.OLYMPUS_REV || '1e466541bf452833587a37e8be8381ff109df4ad' }}
     steps:
       - name: Validate inputs
         run: |
@@ -37,6 +37,13 @@ jobs:
           path: xjtu-olympus
           persist-credentials: false
           token: ${{ secrets.OLYMPUS_READ_TOKEN || github.token }}
+      - name: Apply mobile patches to the pinned Olympus checkout
+        run: |
+          git -C xjtu-olympus apply \
+            ../mobile/rust/login-core-l06.patch \
+            ../mobile/rust/login-core-wallet.patch \
+            ../mobile/rust/login-core-calendar.patch \
+            ../mobile/rust/charon-transport/openlife-catalog.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

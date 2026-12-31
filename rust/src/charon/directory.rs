@@ -25,6 +25,7 @@ struct State {
     automatic_after: Instant,
     retry: Duration,
     missing: HashMap<String, Instant>,
+    network: u64,
 }
 
 impl Default for State {
@@ -38,11 +39,27 @@ impl Default for State {
             automatic_after: now,
             retry: COOLDOWN,
             missing: HashMap::new(),
+            network: 0,
         }
     }
 }
 
 impl State {
+    fn observe_network(&mut self, network: u64, now: Instant) {
+        if self.network == network {
+            return;
+        }
+        self.network = network;
+        self.missing.clear();
+        self.automatic_after = now;
+        // A failed Atlas request on the previous network must not block recovery.
+        // A healthy directory still follows the three-hour schedule.
+        if self.retry > COOLDOWN {
+            self.due = now;
+            self.retry = COOLDOWN;
+        }
+    }
+
     fn complete(&mut self, now: Instant, success: bool) {
         if success {
             self.valid_until = now + MAX_STALE;
@@ -69,21 +86,24 @@ pub(crate) struct Directory {
     atlas: OnceCell<AtlasClient>,
     state: Mutex<State>,
     changed: tokio::sync::Notify,
-    selector: std::sync::Mutex<Selector>,
+    selector: std::sync::Mutex<(u64, Selector)>,
     network_changed: tokio::sync::Notify,
     pub(super) feeds: super::feed::Feeds,
     pub(super) assets: super::openlife::Assets,
 }
 
 impl Directory {
-    pub(super) fn selector(&self) -> Selector {
+    pub(super) fn selector(&self) -> (u64, Selector) {
         self.selector.lock().unwrap().clone()
     }
 
     pub(crate) fn network_changed(&self, ctx: &AccountContext) {
         ctx.clear_route_preferences();
         // In-flight requests keep the old per-endpoint cooldowns.
-        *self.selector.lock().unwrap() = Selector::default();
+        let mut route = self.selector.lock().unwrap();
+        *route = (route.0.wrapping_add(1), Selector::default());
+        drop(route);
+        self.changed.notify_one();
         self.network_changed.notify_one();
     }
 
@@ -137,7 +157,11 @@ impl Directory {
 
     async fn schedule(&self) {
         loop {
-            let due = self.state.lock().await.due;
+            let due = {
+                let mut state = self.state.lock().await;
+                state.observe_network(self.selector().0, Instant::now());
+                state.due
+            };
             tokio::select! {
                 _ = self.changed.notified() => continue,
                 _ = tokio::time::sleep_until(due.into()) => {
@@ -172,6 +196,7 @@ impl Directory {
         // Lock across Atlas I/O to coalesce foreground opens, timer and failure reports.
         let mut state = self.state.lock().await;
         let now = Instant::now();
+        state.observe_network(self.selector().0, now);
         let missing = host.filter(|name| state.endpoint(name).is_none());
         let miss =
             missing.is_some_and(|name| state.missing.get(name).is_none_or(|until| *until <= now));
@@ -217,6 +242,23 @@ mod tests {
         routing::get,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn new_network_clears_negative_cache_and_backoff_but_keeps_healthy_atlas() {
+        let mut s = State::default();
+        let now = Instant::now();
+        s.complete(now, true);
+        s.missing.insert("example".into(), now + NEGATIVE_TTL);
+        s.observe_network(1, now);
+        assert!(s.missing.is_empty());
+        assert_eq!(s.due, now + PERIOD);
+        s.complete(now, false);
+        s.observe_network(1, now);
+        assert_eq!(s.due, now + COOLDOWN);
+        s.observe_network(2, now);
+        assert_eq!(s.due, now);
+        assert_eq!(s.valid_until, now + MAX_STALE);
+    }
 
     #[test]
     fn recovery_only_targets_the_selected_identity_in_auto() {

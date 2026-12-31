@@ -18,6 +18,8 @@ use tokio::{
 };
 use xjtu_login_core::{AccessPolicy, Account, AccountContext, Answer, Challenge};
 
+mod enrollment;
+
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
 fn next_id() -> u64 {
     static SERIAL: AtomicU64 = AtomicU64::new(1);
@@ -36,6 +38,8 @@ struct Session {
     id: u64,
     table: Arc<Timetable>,
     stop: watch::Sender<()>,
+    actions: Arc<crate::campus::actions::Desk>,
+    selection: Arc<crate::campus::selection::Desk>,
     booking: Arc<xjtu_login_core::service::ReservationDesk>,
     authenticated: bool,
 }
@@ -93,7 +97,7 @@ async fn challenge(event: Challenge) -> Answer {
         state.prompts.insert(id, Prompt { session, resume });
     }
     respond(body);
-    let received = timeout(Duration::from_secs(180), rx).await;
+    let received = enrollment::challenge_wait(timeout(Duration::from_secs(180), rx)).await;
     STATE.lock().unwrap().prompts.remove(&id);
     let Ok(Ok((value, reply))) = received else {
         return Answer::Cancel;
@@ -240,7 +244,9 @@ pub(crate) async fn login(mut v: Value) -> Result {
         state.active = Some(Session {
             id: session,
             ctx: ctx.clone(),
-            booking: Arc::new(services.site().library().reservations()),
+            actions: Arc::default(),
+            selection: Arc::new(crate::campus::selection::Desk::new(postgraduate)),
+            booking: Arc::new(services.library().reservations()),
             services,
             policy,
             directory: directory.clone(),
@@ -284,8 +290,7 @@ pub(crate) async fn week(v: &Value) -> Result {
     };
     let force = v["force"] == true;
     run(id,rx,false,async move {
-        let fresh = table.cached(date)?.filter(|s| !force &&
-            DateTime::<Utc>::from(SystemTime::now()).signed_duration_since(s.fetched_at).num_seconds().abs()<30);
+        let fresh = if force { None } else { table.recent(date, Utc::now())? };
         let (schedule,offline) = if let Some(s) = fresh { (s,false) } else {
             match table.refresh(date).await? { Query::Fresh(s)=>(s,false), Query::Offline(s)=>(s,true) }
         };
@@ -363,27 +368,78 @@ pub(crate) async fn site(v: &Value) -> Result {
     Ok(json!({"status":"ok","port":port}))
 }
 
+fn present(kind: &str, p: &Value, mut reply: Value) -> Result {
+    if reply["status"] == "ok" {
+        let data = &reply["data"];
+        let source = data.get("preview").unwrap_or(data);
+        reply["cards"] = json!(crate::campus::presentation::cards(kind, source, p));
+    }
+    Ok(reply)
+}
+
 pub(crate) async fn campus(v: &Value) -> Result {
-    let id = number(v, "session")?;
+    use crate::campus::{catalog, tools};
     let kind = text(v, "kind")?.to_owned();
     let params = v["params"].clone();
-    let (services, client, desk, stop) = {
+    if kind == "catalog" {
+        return Ok(json!({"status":"ok","data":crate::campus::presentation::catalog()}));
+    }
+    if catalog::is_public(&kind) {
+        let reply = tools::response(
+            &kind,
+            catalog::public(
+                xjtu_login_core::service::PublicServices::new(),
+                &kind,
+                &params,
+            )
+            .await,
+        )?;
+        return present(&kind, &params, reply);
+    }
+    let id = number(v, "session")?;
+    let enrollment_start =
+        (kind == "enrollment" && params.is_object()).then(std::time::Instant::now);
+    let (services, client, desk, actions, selection, ctx, stop) = {
         let mut state = STATE.lock().unwrap();
         let session = authenticated(&mut state, id)?;
         (
             session.services.clone(),
             session.ctx.requester().policy(session.policy),
             session.booking.clone(),
+            session.actions.clone(),
+            session.selection.clone(),
+            session.ctx.clone(),
             session.stop.subscribe(),
         )
     };
     run(id, stop, false, async move {
-        if kind == "libraryBooking" {
+        if let Some(started) = enrollment_start {
+            // Observe the typed error before tools::response erases its source.
+            enrollment::measured(started, &params, catalog::read(&services, &kind, &params)).await
+        } else if kind == "enrollmentPreview" {
+            enrollment::preview(&ctx, &client).await
+        } else if kind == "selection" {
+            tools::response(
+                &kind,
+                Box::pin(selection.read(&ctx, &client, &params)).await,
+            )
+        } else if kind == "libraryBooking" {
             Ok(desk.handle(&params).await)
+        } else if kind == "campusAction" {
+            present(
+                &kind,
+                &Value::Null,
+                tools::response(&kind, actions.handle(services, params).await)?,
+            )
         } else if params.is_null() {
             crate::campus::fetch(&services, &kind).await
         } else {
-            crate::campus::tools::query(&services, &client, &kind, &params).await
+            let reply = tools::query(&services, &client, &kind, &params).await?;
+            if catalog::is_personal(&kind) {
+                present(&kind, &params, reply)
+            } else {
+                Ok(reply)
+            }
         }
     })
     .await
@@ -474,7 +530,9 @@ mod tests {
         let (stop, rx) = watch::channel(());
         STATE.lock().unwrap().active = Some(Session {
             id,
-            booking: Arc::new(ctx.services().site().library().reservations()),
+            actions: Arc::default(),
+            selection: Arc::new(crate::campus::selection::Desk::new(false)),
+            booking: Arc::new(ctx.services().library().reservations()),
             services: ctx.services(),
             policy: AccessPolicy::Auto,
             ctx,

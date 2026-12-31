@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>选课 · 交大 Launcher</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="app" aria-busy="true">
+      <header id="bar">
+        <button class="round" id="exit" data-do="exit" aria-label="返回校园"></button
+        ><button class="title" data-do="terms" aria-label="切换学期或课程库">
+          <span><b>选课</b><i id="down"></i></span><small id="term">正在加载课程</small>
+        </button>
+        <div class="tools">
+          <button class="round" data-do="plan" aria-label="预排课表" id="planBtn"></button
+          ><button class="round blue" data-do="sync" id="syncBtn" aria-label="数据来源与刷新"></button>
+        </div>
+      </header>
+      <div id="workspace">
+        <section id="controls">
+          <div id="progress"></div>
+          <div class="tabbox"><nav id="tabs" aria-label="课程分类"></nav></div>
+          <div class="searchbar">
+            <button class="surface filter" data-do="filter" id="filterBtn"></button>
+            <button class="surface" id="findCourse" data-do="findCourse" aria-controls="search" aria-expanded="false"></button>
+            <label id="search" class="surface" hidden
+              ><i id="searchIcon"></i
+              ><input
+                id="query"
+                autocomplete="off"
+                type="search"
+                inputmode="search"
+                placeholder="搜课程、教师或拼音"
+                aria-label="搜索课程、教师或拼音" /><button
+                class="plain"
+                data-do="clear"
+                id="clear"
+                aria-label="清空并退出搜索"
+              ></button></label>
+          </div>
+          <div id="applied" hidden></div>
+        </section>
+        <section id="results">
+          <div id="stage" role="status" hidden></div>
+          <div id="summary">
+            <span id="found" aria-live="polite"></span><button id="sort" data-do="sort"></button>
+          </div>
+          <div id="roll" tabindex="-1">
+            <div id="items"></div>
+            <div id="after"></div>
+          </div>
+        </section>
+      </div>
+      <div id="toast" hidden role="status"></div>
+      <dialog id="sheet" aria-labelledby="dialogTitle">
+        <div id="handle"></div>
+        <div id="sheetTop"></div>
+        <div id="sheetBody"></div>
+        <div id="sheetBottom"></div>
+      </dialog>
+    </main>
+    <script src="icons.js"></script>
+    <script src="phonetic.js"></script>
+    <script src="model.js"></script>
+    <script src="app.js"></script>
+    <script src="channel.js"></script>
+  </body>
+</html>

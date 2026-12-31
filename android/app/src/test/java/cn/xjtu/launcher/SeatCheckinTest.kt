@@ -21,7 +21,9 @@ class SeatCheckinTest {
                 assertEquals(9L, req.getLong("token"))
                 assertTrue(req.getBoolean("confirmed"))
             }
-            JSONObject().put("status","ok").put("data",JSONObject(replies[calls++]))
+            val reply = replies[calls++]
+            if (reply == "LibraryActionUnknown") JSONObject().put("status","error").put("code",reply)
+            else JSONObject().put("status","ok").put("data",JSONObject(reply))
         }
         val reply = tools.booking(libraryRequest("confirm").put("confirmed",true).put("token",1), arrived)
         assertEquals(replies.size,calls)
@@ -33,6 +35,18 @@ class SeatCheckinTest {
         assertEquals("已换座", runFlow(true, booked.replace("booked","changed")).title)
         assertTrue(runFlow(true, booked.replace("checkin","cancel")).note.contains("未提供"))
         assertEquals("当前未开放预约", runFlow(true, """{"result":"rejected","reason":"当前未开放预约"}""").note)
+    }
+
+    @Test fun unreadableBookingGetsOnePreviewOnlyWhenArrived() = runTest {
+        val partial = booked.replace(""""actions":["checkin"]""",
+            """"actions":[],"unrecognizedAction":true,"canCancel":true""")
+        assertTrue(runFlow(false, partial).note.contains("L06"))
+        val unknown = runFlow(true, partial, "LibraryActionUnknown")
+        assertTrue(unknown.note.contains("L06"))
+        assertTrue("cancel" in unknown.actions)
+        val unresolved = runFlow(true, partial, "{}")
+        assertEquals(listOf("current"), unresolved.actions)
+        assertEquals("预约成功，已签到", runFlow(true, partial, draft, refreshed).title)
     }
 
     @Test fun changedSeatOrRegionStopsBeforeCheckin() = runTest {

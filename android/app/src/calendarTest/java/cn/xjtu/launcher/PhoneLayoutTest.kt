@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -86,14 +87,27 @@ class PhoneLayoutTest {
         ui.onNodeWithText("微课表").performClick()
         ui.onNodeWithText("完整课表 ›").assertIsDisplayed()
         ui.runOnIdle { full = true }
+        val addAction = SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and hasText("课表")
+        ui.waitUntil(5000) { ui.onAllNodes(addAction).fetchSemanticsNodes().isNotEmpty() }
         for (w in listOf(320, 347, 360, 393, 412, 432)) {
             ui.runOnIdle { width = w }
             val arrow = ui.onNodeWithContentDescription("下一周").assertIsDisplayed().getUnclippedBoundsInRoot()
             val title = ui.onNodeWithText("课表").assertIsDisplayed().getUnclippedBoundsInRoot()
             val prev = ui.onNodeWithContentDescription("上一周").getUnclippedBoundsInRoot()
             assertTrue("$w $title $prev $arrow", title.right <= prev.left && arrow.right <= w.dp)
-            for (d in 23..29) ui.onNodeWithText(d.toString()).assertIsDisplayed()
-            ui.onNodeWithContentDescription("添加课程").assertIsDisplayed()
+            // At 150% the seven columns scroll independently of the period labels.
+            val period = ui.onNodeWithText("1").assertIsDisplayed()
+            val left = period.getUnclippedBoundsInRoot().left
+            for (d in 23..29) {
+                val date = ui.onNodeWithText(d.toString()).performScrollTo().assertIsDisplayed()
+                val bounds = date.getUnclippedBoundsInRoot()
+                assertTrue("$w day $d: $bounds", bounds.left > left && bounds.right <= w.dp)
+            }
+            assertTrue("$w period moved", period.assertIsDisplayed().getUnclippedBoundsInRoot().left == left)
+            ui.onNodeWithText("23").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithContentDescription("添加课程").assertDoesNotExist()
+            val actions = ui.onNode(addAction).assertIsDisplayed().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            assertTrue(actions.any { it.label == "添加课程" })
         }
     }
 
@@ -119,7 +133,7 @@ class PhoneLayoutTest {
                 }
             }
         }
-        val actions = listOf(listOf("聊天室", "OpenLife"), listOf("成绩", "图书馆"),
+        val actions = listOf(listOf("聊天室", "OpenLife"), listOf("成绩与考试", "图书馆"),
             listOf("外观与壁纸", "账号管理"))
         for (device in listOf(320 to 568, 347 to 754, 360 to 720, 412 to 915)) {
             actions.forEachIndexed { index, names ->

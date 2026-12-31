@@ -1,9 +1,11 @@
 package cn.xjtu.launcher.design
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -44,7 +46,25 @@ internal fun readableAccent(raw: Color): Color {
     return tone
 }
 
-internal class Appearance(private val ctx: Context) {
+private fun Context.systemDark() =
+    (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+private const val FOLLOW_SYSTEM = 0
+private const val ALWAYS_LIGHT = 1
+private const val ALWAYS_DARK = 2
+
+private fun resolveDark(mode: Int, systemDark: Boolean) = when (mode) {
+    ALWAYS_LIGHT -> false
+    ALWAYS_DARK -> true
+    else -> systemDark
+}
+
+internal fun isDarkAppearance(context: Context): Boolean = resolveDark(
+    context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getInt("colorMode", FOLLOW_SYSTEM),
+    context.systemDark()
+)
+
+internal class Appearance(private val ctx: Context, private val systemDark: () -> Boolean = { ctx.systemDark() }) {
     private val prefs = ctx.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     private fun int(key: String, default: Int) = prefs.getInt(key, default)
     private fun load(id: Int, size: Int, weight: Int) =
@@ -55,10 +75,17 @@ internal class Appearance(private val ctx: Context) {
     var blur by mutableFloatStateOf(prefs.getFloat("softness",
         if (prefs.contains("blur")) int("blur", 0).toFloat() else 1.5f).coerceIn(0f, 3f))
     var glass by mutableStateOf(prefs.getBoolean("glass", false))
+    var colorMode by mutableIntStateOf(int("colorMode", FOLLOW_SYSTEM).coerceIn(FOLLOW_SYSTEM, ALWAYS_DARK))
+        private set
+    fun chooseColorMode(value: Int) {
+        colorMode = value.coerceIn(FOLLOW_SYSTEM, ALWAYS_DARK)
+        prefs.edit().putInt("colorMode", colorMode).apply()
+    }
+    val dark get() = resolveDark(colorMode, systemDark())
     var mode by mutableIntStateOf(int("season", AUTO_SEASON).coerceIn(AUTO_SEASON, 3))
     var solar by mutableIntStateOf(seasonAt(LocalDate.now(ZoneId.of("Asia/Shanghai"))))
     val season get() = when {
-        hasImage -> NO_SEASON
+        dark || hasImage -> NO_SEASON
         mode == AUTO_SEASON -> solar
         else -> mode
     }
@@ -70,22 +97,46 @@ internal class Appearance(private val ctx: Context) {
         accentChoice = value
         prefs.edit().putInt("accent", value).apply()
     }
-    val accent get() = if (accentChoice == 0) palette.accent else readableAccent(Color(accentChoice))
-    val petal get() = if (accentChoice == 0) palette.petal else lerp(Color.White, accent, .38f)
-    val sky get() = palette.sky
-    val mist get() = lerp(Color.White, accent, .10f)
-    val milk get() = lerp(Color.White, petal, .21f)
-    val bloom get() = lerp(Color.White, petal, .78f)
-    val themeLabel get() = listOfNotNull(if (glass) "玻璃镜面" else "默认",
+    val accentFill get() = if (accentChoice == 0) palette.accent else readableAccent(Color(accentChoice))
+    val accent get() = when {
+        !dark -> accentFill
+        accentChoice == 0 -> Color(0xff8bc2ff)
+        else -> darkAccent(Color(accentChoice))
+    }
+    val onAccent get() = if (dark) Color(0xff070707) else Color.White
+    val background get() = if (dark) Color.Black else palettes.first().sky
+    val surface get() = if (dark) Color(0xff1b1b1b) else Color.White
+    val inkColor get() = if (dark) Color(0xfff5f5f5) else lightInk
+    val mutedColor get() = if (dark) Color(0xffb5b5b5) else Color(0xff545f73)
+    val petal get() = when {
+        dark -> Color(0xff383838)
+        accentChoice == 0 -> palette.petal
+        else -> lerp(Color.White, accent, .38f)
+    }
+    val sky get() = if (dark) background else palette.sky
+    val mist get() = if (dark) Color(0xff262626) else lerp(Color.White, accent, .10f)
+    val milk get() = if (dark) surface else lerp(Color.White, petal, .21f)
+    val bloom get() = if (dark) Color(0xff303030) else lerp(Color.White, petal, .78f)
+    val themeLabel get() = listOfNotNull(if (dark) "深色" else null, if (glass) "玻璃镜面" else "默认",
         if (season >= 0) "${"春夏秋冬"[season]}季" else null, if (hasImage) "自选壁纸" else null).joinToString(" · ")
     var opacity by mutableIntStateOf(int("opacity", 80))
     var ink by mutableIntStateOf(int("ink", 0))
     var hasImage by mutableStateOf(false)
     var brightness by mutableFloatStateOf(0f)
-    val lightText get() = ink == 2 || ink == 0 && brightness * (100 - shade) < 58
-    val foreground get() = if (lightText) Color.White else profileInk
-    val panel get() = Color.White.copy(alpha = if (hasImage) opacity / 100f else if (glass) .64f else 1f)
-    val dialogSurface get() = if (glass) milk.copy(.94f) else mist
+    val wallShade get() = if (dark && ink != 1) .55f + .45f * (shade / 100f) else shade / 100f
+    val lightText get() = ink == 2 || ink == 0 && brightness * (1f - wallShade) < .58f
+    val foreground get() = if (lightText) Color.White else lightInk
+    val panel get() = surface.copy(alpha = when {
+        hasImage && dark -> (opacity / 100f).coerceAtLeast(.72f)
+        hasImage -> opacity / 100f
+        glass -> if (dark) .84f else .64f
+        else -> 1f
+    })
+    val dialogSurface get() = when {
+        dark -> surface.copy(alpha = if (glass) .98f else 1f)
+        glass -> milk.copy(.94f)
+        else -> mist
+    }
     val title get() = faces[0].style(custom[0])
     val body get() = faces[1].style(custom[1])
 
@@ -145,7 +196,8 @@ internal val LocalLook = compositionLocalOf<Appearance> { error("Missing appeara
 @Composable
 internal fun rememberLook(): Appearance {
     val ctx = LocalContext.current.applicationContext
-    val look = remember { Appearance(ctx) }
+    val systemDark = rememberUpdatedState(isSystemInDarkTheme())
+    val look = remember(ctx) { Appearance(ctx) { systemDark.value } }
     LaunchedEffect(look) { look.loadFonts() }
     LaunchedEffect(look) {
         val zone = ZoneId.of("Asia/Shanghai")

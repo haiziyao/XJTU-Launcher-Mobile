@@ -761,11 +761,23 @@ body[data-page="column"] header {
 }
 #fields {
   display: grid;
-  gap: 13px;
-  width: min(380px, 74vw);
+  grid-template-rows: auto minmax(72px, 1fr) auto auto;
+  gap: 12px;
+  margin: 0;
+  max-height: calc(100dvh - 80px);
+  width: 100%;
   justify-content: stretch;
 }
+.publication-fields {
+  display: grid;
+  gap: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+}
 #fields label {
+  min-width: 0;
   display: grid;
   gap: 4px;
   font-size: 13px;
@@ -789,7 +801,13 @@ body[data-page="column"] header {
   justify-content: flex-end;
 }
 #details {
-  max-width: 94vw;
+  width: min(380px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+}
+#fields button {
+  min-height: 44px;
 }
 #reactions {
   display: flex;

@@ -5,6 +5,13 @@ enum CourseSheet: Identifiable {
     case add(Int, Int)
     case history
 
+    // A landscape cell can contain two consecutive single-period classes.
+    static func hasConflict(_ items: [CourseOccurrence]) -> Bool {
+        items.indices.contains { index in
+            items.dropFirst(index + 1).contains(where: items[index].overlaps)
+        }
+    }
+
     var id: String {
         switch self {
         case .details: "details"
@@ -15,10 +22,20 @@ enum CourseSheet: Identifiable {
 }
 
 struct CoursePanel: View {
+    @Environment(\.launcherLook) private var look
     @EnvironmentObject var model: CalendarModel
     @Environment(\.dismiss) private var dismiss
     let sheet: CourseSheet
     let scope: String
+    @State private var deleting: CourseChange?
+
+    private func revert(_ change: CourseChange) {
+        if model.accountScope == scope, model.courseEdits.changes.contains(where: { $0.id == change.id }),
+            model.courseEdits.undo(change.id), model.courseEdits.changes.isEmpty {
+            dismiss()
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -54,7 +71,8 @@ struct CoursePanel: View {
                                 }
                             }
                             if let message = model.courseEdits.error { Text(message).foregroundStyle(.red) }
-                        }.navigationTitle(items.count > 1 ? "冲突课程" : "课程详情")
+                        }.navigationTitle(items.count < 2 ? "课程详情" :
+                            CourseSheet.hasConflict(items) ? "冲突课程" : "本组课程")
                     case .add(let day, let start):
                         let busy =
                             model.lessons[day]?.contains { Int($0.start) <= start + 1 && Int($0.end) >= start + 1 }
@@ -71,23 +89,31 @@ struct CoursePanel: View {
                                         Text(summary(from)).foregroundStyle(.secondary)
                                     }
                                     if let to = change.replacement { Text(summary(to)) }
-                                    Button("撤销这次修改") {
-                                        if model.accountScope == scope, model.courseEdits.undo(change.id),
-                                            model.courseEdits.changes.isEmpty
-                                        {
-                                            dismiss()
-                                        }
+                                    if change.original == nil {
+                                        Button("删除这次安排", role: .destructive) { deleting = change }
+                                    } else {
+                                        Button("恢复教务安排") { revert(change) }
                                     }
                                 }
                             }
                             if let message = model.courseEdits.error { Text(message).foregroundStyle(.red) }
                         }.navigationTitle("本地修改")
+                            .alert("删除这次安排？", isPresented: Binding(
+                                get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+                            ), presenting: deleting) { change in
+                                Button("删除", role: .destructive) { revert(change) }
+                                Button("取消", role: .cancel) {}
+                            } message: { change in
+                                if let course = change.replacement {
+                                    Text(summary(course) + "\n仅删除本机这一次安排，删除后无法恢复。")
+                                }
+                            }
                     }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
-        }.tint(rose)
+        }.tint(look.accent)
     }
 
     private func summary(_ item: CourseOccurrence) -> String {

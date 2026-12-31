@@ -33,7 +33,7 @@ class PreviewTest(unittest.TestCase):
                               text=True, capture_output=True)
 
     def test_consecutive_builds(self):
-        for build in (3, 4):
+        for build in (3, 4, 5, 6):
             ipa = self.package(build)
             result = self.generate(ipa)
             self.assertEqual(result.returncode, 0, result.stderr)

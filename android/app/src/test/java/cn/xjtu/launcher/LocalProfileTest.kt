@@ -9,7 +9,9 @@ import cn.xjtu.launcher.data.campusToday
 import cn.xjtu.launcher.data.monday
 import java.io.File
 import java.security.GeneralSecurityException
+import java.time.LocalDate
 import javax.crypto.KeyGenerator
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
@@ -95,6 +97,75 @@ class LocalProfileTest {
         assertEquals(3, queries)
     }
 
+    @Test fun aSeventhOlderOfflineWeekStaysVisibleAndPersisted() {
+        val target = monday.plusWeeks(6)
+        val m = model { request ->
+            val offline = request.optString("monday") == target.toString()
+            success(request).put("fetchedAt", if (offline) 10L else System.currentTimeMillis())
+                .put("offline", offline)
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        for (offset in 1L..6L) {
+            m.select(monday.plusWeeks(offset))
+            flush()
+        }
+        assertEquals(10L, m.savedAt(target))
+        assertTrue(m.status.orEmpty().contains("离线"))
+        assertEquals(6, m.courses.size)
+        assertTrue(m.courses.any { it.date == target })
+        val saved = requireNotNull(store.read()).weeks
+        assertEquals(6, saved.size)
+        assertTrue(target in saved)
+    }
+
+    @Test fun malformedWeekCannotRemoveTheLastValidSnapshot() {
+        var broken = false
+        val m = model { request ->
+            success(request).apply { if (broken) remove("fetchedAt") }
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        broken = true
+        m.refresh()
+        flush()
+        assertEquals(week.fetchedAt, m.savedAt(monday))
+        assertEquals(listOf(course), m.courses)
+        assertTrue(m.status.orEmpty().contains("仍显示上次"))
+    }
+
+    @Test fun midnightFollowsTodayAcrossMondayButLeavesAnInspectedDateAlone() {
+        val requests = mutableListOf<String>()
+        val m = model { request ->
+            if (request.getString("op") == "week") requests += request.getString("monday")
+            success(request)
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        val sunday = LocalDate.of(2027, 1, 3)
+        m.updateToday(sunday)
+        flush()
+        requests.clear()
+        m.updateToday(sunday.plusDays(1))
+        m.updateToday(sunday.plusDays(1))
+        flush()
+        assertEquals(sunday.plusDays(1), m.day)
+        assertEquals(listOf("2027-01-04"), requests)
+        assertNotNull(m.savedAt(m.day))
+        val chosen = sunday.plusWeeks(4)
+        m.select(chosen)
+        flush()
+        requests.clear()
+        m.updateToday(sunday.plusDays(8))
+        flush()
+        assertEquals(chosen, m.day)
+        assertEquals(sunday.plusDays(8), m.today)
+        assertTrue(requests.isEmpty())
+    }
+
     @Test fun restartRestoresThenReauthenticates() {
         val first = model(::success)
         flush()
@@ -164,6 +235,70 @@ class LocalProfileTest {
         assertEquals(1, store.read()!!.weeks.size)
     }
 
+    @Test fun manualRetryChangesRouteWithoutSavingFailedInputOrSubmittingTwice() {
+        val routes = mutableListOf<String>()
+        val m = model { request ->
+            if (request.getString("op") == "login") routes += request.getString("policy")
+            if (routes.size == 1) errorReply("Network") else success(request)
+        }
+        flush()
+        repeat(2) { m.login(login.name, login.password, "direct", false) }
+        flush()
+        assertEquals(listOf("direct"), routes)
+        assertNull(m.session)
+        assertNull(store.read())
+        assertFalse(m.auth.error.orEmpty().contains(login.password))
+        m.login(login.name, login.password, "webvpn", false)
+        flush()
+        assertEquals(listOf("direct", "webvpn"), routes)
+        assertEquals("webvpn", store.read()?.login?.policy)
+    }
+
+    @Test fun cancellingWhileAnswerIsPendingDiscardsLateSuccess() {
+        var answers = 0
+        val m = model { request ->
+            when (request.getString("op")) {
+                "login" -> JSONObject().put("status", "challenge").put("id", 321).put("kind", "otp")
+                "answer" -> {
+                    answers++
+                    JSONObject().put("status", "ok").put("session", 987L)
+                }
+                else -> error("Cancelled login must not start a timetable request")
+            }
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        assertNotNull(m.auth.challenge)
+        m.answer("synthetic-code")
+        m.cancel()
+        flush()
+        assertEquals(1, answers)
+        assertNull(m.auth.challenge)
+        assertNull(m.session)
+        assertNull(store.read())
+    }
+
+    @Test fun crossYearSwipesDiscardSupersededWeeksAndKeepTheLastSelection() {
+        val requested = mutableListOf<String>()
+        val m = model { request ->
+            if (request.getString("op") == "week") requested += request.getString("monday")
+            success(request).put("fetchedAt", System.currentTimeMillis())
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        val start = LocalDate.of(2099, 12, 31).monday()
+        val weeks = (0L..2L).map { start.plusWeeks(it) }
+        weeks.forEach { m.select(it) }
+        flush()
+        assertEquals(weeks.map { it.toString() }, requested.takeLast(3))
+        assertEquals(weeks.last(), m.day)
+        assertEquals(setOf(monday, weeks.last()), m.courses.map { it.date }.toSet())
+        assertEquals(setOf(monday, weeks.last()), store.read()?.weeks?.keys)
+        assertNull(m.status)
+    }
+
     @Test fun logoutWinsOverUnfinishedLogin() {
         store.save(login, mapOf(monday to week))
         val m = model(::success)
@@ -200,5 +335,131 @@ class LocalProfileTest {
         m.logout()
         flush()
         assertNull(store.read())
+    }
+
+    @Test fun chainedVerificationAcrossMondayNeverSavesAnEmptyWeekUnderTheNewDate() {
+        val next = monday.plusWeeks(1)
+        val requests = mutableListOf<String>()
+        val m = model { r ->
+            when (r.getString("op")) {
+                "week" -> {
+                    requests += r.getString("monday")
+                    if (requests.size == 1) JSONObject("""{"status":"challenge","kind":"confirmSms","id":1}""")
+                    else success(r)
+                }
+                "answer" -> if (r.getInt("id") == 1)
+                    JSONObject("""{"status":"challenge","kind":"sms","id":2}""")
+                else JSONObject().put("status", "ok").put("courses", JSONArray()).put("fetchedAt", 1L)
+                else -> success(r)
+            }
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        m.updateToday(next)
+        m.answer("send")
+        flush()
+        m.answer("synthetic")
+        flush()
+        assertEquals(listOf(monday.toString(), next.toString()), requests)
+        assertEquals(next, m.courses.single().date)
+        assertEquals(next, store.read()!!.weeks.getValue(next).courses.single().date)
+        assertNull(m.auth.challenge)
+        assertNull(m.status)
+    }
+
+    @Test fun concurrentVerificationDoesNotRevokeOtherServices() = runTest(dispatcher) {
+        val m = model { r ->
+            when (r.getString("op")) {
+                "campus" -> JSONObject("""{"status":"challenge","kind":"sms"}""")
+                    .put("id", if (r.getString("kind") == "grades") 31 else 32)
+                "answer" -> JSONObject("""{"status":"ok","items":[]}""")
+                else -> success(r)
+            }
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        val data = requireNotNull(m.campusData)
+        val first = async { data.load("grades", true) }
+        dispatcher.scheduler.runCurrent()
+        assertNotNull(m.servicePrompt)
+        val access = data.enrollmentAccess
+        val second = async { data.load("exams", true) }
+        dispatcher.scheduler.runCurrent()
+        m.answerService("synthetic")
+        assertNull(first.await())
+        assertEquals("MfaRequired", second.await())
+        assertSame(access, data.enrollmentAccess)
+        assertNull(m.servicePrompt)
+    }
+
+    @Test fun campusExpiryReleasesLoginButKeepsTheOfflineWeekAndAllowsRecovery() = runTest(dispatcher) {
+        var logins = 0
+        val m = model { request ->
+            when (request.getString("op")) {
+                "login" -> success(request).put("session", ++logins)
+                "campus" -> errorReply(when (request.getString("kind")) {
+                    "grades" -> "SessionExpired"
+                    "identity" -> "CredentialsRequired"
+                    else -> "Network"
+                })
+                else -> success(request)
+            }
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        val first = requireNotNull(m.campusData)
+        first.load("exams", false)
+        assertEquals(1L, m.session)
+        val tab = m.tab
+        first.load("grades", false)
+        assertNull(m.session)
+        assertNull(m.campusData)
+        assertEquals(tab, m.tab)
+        assertFalse(m.loginRequested)
+        assertTrue(m.auth.offline)
+        assertEquals(listOf(course), m.courses)
+        assertEquals(week, store.read()?.weeks?.get(monday))
+        m.refresh()
+        flush()
+        assertEquals(2L, m.session)
+        requireNotNull(m.campusData).operation("identity", JSONObject())
+        assertNull(m.session)
+        assertTrue(m.loginRequested)
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        assertEquals(3L, m.session)
+        assertFalse(m.auth.offline)
+    }
+
+    @Test fun repeatedRefreshSharesTheForcedWeekButNeverSuppressesAnotherWeekOrRetry() {
+        val requests = mutableListOf<String>()
+        var offline = true
+        val m = model { request ->
+            if (request.optBoolean("force")) {
+                requests += request.getString("monday")
+                if (offline) errorReply("Network") else success(request)
+            } else success(request)
+        }
+        flush()
+        m.login(login.name, login.password, login.policy, false)
+        flush()
+        repeat(50) { m.refresh() }
+        flush()
+        assertEquals(listOf(monday.toString()), requests)
+        assertFalse(m.syncing)
+        assertNotNull(m.status)
+        offline = false
+        m.refresh()
+        val next = monday.plusWeeks(1)
+        m.select(next)
+        repeat(50) { m.refresh() }
+        flush()
+        assertEquals(listOf(monday.toString(), monday.toString(), next.toString()), requests)
+        assertTrue(m.courses.any { it.date == next })
+        assertNull(m.status)
+        assertFalse(m.syncing)
     }
 }

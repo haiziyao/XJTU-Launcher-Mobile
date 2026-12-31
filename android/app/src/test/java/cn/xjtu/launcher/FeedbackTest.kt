@@ -1,6 +1,7 @@
 package cn.xjtu.launcher
 
 import cn.xjtu.launcher.diagnostics.*
+import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,6 +37,46 @@ class FeedbackTest {
         gate.requestEnable()
         gate.decide(true)
         assertFalse(gate.prompt.value)
+    }
+
+    @Test fun revocationBeforeWorkerResumesDropsPreviousConsentEvents() = runBlocking {
+        val sent = mutableListOf<Incident>()
+        val queue = FeedbackQueue { sent.add(it) }
+        val gate = FeedbackGate(true, {}, queue::enqueue, queue::discardQueued)
+        val worker = launch(start = CoroutineStart.UNDISPATCHED) { queue.drain { 0L } }
+        gate.record(sample)
+        gate.decide(false)
+        gate.record(sample.copy(fault = Fault.Network))
+        gate.requestEnable()
+        gate.decide(true)
+        val fresh = sample.copy(fault = Fault.Campus)
+        gate.record(fresh)
+        yield()
+        worker.cancelAndJoin()
+        assertEquals(listOf(fresh), sent)
+    }
+
+    @Test fun revokingDuringDeliveryFreesAllSlotsAndKeepsDeduplication() = runBlocking {
+        val sent = mutableListOf<Incident>()
+        val fresh = sample.copy(fault = Fault.Campus)
+        lateinit var gate: FeedbackGate
+        val queue = FeedbackQueue { event ->
+            sent += event
+            if (event == sample) {
+                repeat(8) { gate.record(sample.copy(fault = Fault.Network)) }
+                gate.decide(false)
+                gate.requestEnable()
+                gate.decide(true)
+                gate.record(sample)
+                gate.record(fresh)
+            }
+            true
+        }
+        gate = FeedbackGate(true, {}, queue::enqueue, queue::discardQueued)
+        gate.record(sample)
+        val worker = launch(start = CoroutineStart.UNDISPATCHED) { queue.drain { 0L } }
+        worker.cancelAndJoin()
+        assertEquals(listOf(sample, fresh), sent)
     }
 
     @Test fun fixedFeedbackFieldsAndNoFreeText() {

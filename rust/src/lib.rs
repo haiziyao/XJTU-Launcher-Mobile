@@ -10,6 +10,8 @@ pub mod dispatch;
 mod jni;
 #[cfg(feature = "live-services")]
 mod session;
+#[cfg(feature = "live-services")]
+mod teaching;
 pub mod timetable;
 
 #[cfg(any(

@@ -13,6 +13,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CoroutineDispatcher
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -33,7 +34,9 @@ internal fun readTerms(json: JSONObject): List<Pair<LocalDate, LocalDate>> {
     return (0 until a.length()).mapNotNull { i ->
         runCatching {
             val row = a.getJSONArray(i)
-            LocalDate.parse(row.getString(0)).monday() to LocalDate.parse(row.getString(1))
+            val first = LocalDate.parse(row.getString(0))
+            val last = LocalDate.parse(row.getString(1))
+            if (first <= last) first to last else null
         }.getOrNull()
     }
 }
@@ -66,16 +69,37 @@ internal class LocalProfileStore(
         { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) }
     )
 
-    private val staging get() = File(file.parentFile, file.name + ".new")
+    private val ledger = File(file.parentFile, file.name + ".wallet-v1")
+    private fun staging(target: File) = File(target.parentFile, target.name + ".new")
 
-    fun read(): LocalProfile? {
-        if (!file.exists()) return null
-        val bytes = file.readBytes()
+    // The ledger is in noBackupFilesDir, authenticated separately from the login.
+    // Use the same disk queue and never recreate a key after logout.
+    fun walletCache(owner: String, disk: CoroutineDispatcher): WalletCache {
+        require(owner.isNotBlank())
+        val aad = "wallet-v1:$owner".toByteArray()
+        return WalletCache(disk, {
+            if (ledger.isFile && read()?.login?.owner == owner) {
+                require(ledger.length() in 28..4_194_304L)
+                decrypt(ledger, aad)
+            } else null
+        }, { json ->
+            if (read()?.login?.owner == owner) encrypt(ledger, json, aad)
+        })
+    }
+
+    private fun decrypt(target: File, aad: ByteArray? = null): JSONObject {
+        val bytes = target.readBytes()
         require(bytes.size >= 28)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes, 0, 12))
+        if (aad != null) cipher.updateAAD(aad)
         val plain = cipher.doFinal(bytes, 12, bytes.size - 12)
-        val root = try { JSONObject(plain.toString(Charsets.UTF_8)) } finally { plain.fill(0) }
+        return try { JSONObject(plain.toString(Charsets.UTF_8)) } finally { plain.fill(0) }
+    }
+
+    fun read(): LocalProfile? {
+        if (!file.exists()) return null
+        val root = decrypt(file)
         val login = LocalLogin(root.getString("name"), root.getString("password"),
             root.getString("policy"), root.getBoolean("graduate"))
         require(login.name.isNotBlank() && login.policy in setOf("auto", "direct", "webvpn"))
@@ -92,6 +116,14 @@ internal class LocalProfileStore(
     }
 
     fun save(login: LocalLogin, weeks: Map<LocalDate, SavedWeek>) {
+        if (ledger.exists() && runCatching { read()?.login?.owner }.getOrNull() != login.owner) {
+            Files.deleteIfExists(ledger.toPath())
+        }
+        writeProfile(login, weeks)
+    }
+
+    // Updates on the serial disk queue have already read and verified the owner.
+    private fun writeProfile(login: LocalLogin, weeks: Map<LocalDate, SavedWeek>) {
         val array = JSONArray()
         weeks.entries.toList().takeLast(6).forEach { (date, week) ->
             val rows = JSONArray()
@@ -103,16 +135,26 @@ internal class LocalProfileStore(
                 .put("terms", JSONArray(week.terms.map { listOf(it.first.toString(), it.second.toString()) }))
                 .put("courses", rows))
         }
-        val plain = JSONObject().put("name", login.name).put("password", login.password)
+        val profile = JSONObject().put("name", login.name).put("password", login.password)
             .put("policy", login.policy).put("graduate", login.graduate)
-            .put("weeks", array).toString().toByteArray()
+            .put("weeks", array)
+        encrypt(file, profile)
+    }
+
+    private fun encrypt(target: File, data: JSONObject, aad: ByteArray? = null) {
+        val staging = staging(target)
+        val plain = data.toString().toByteArray()
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key(true))
+            cipher.init(Cipher.ENCRYPT_MODE, key(aad == null))
+            if (aad != null) {
+                require(plain.size <= 4_194_304 - 28)
+                cipher.updateAAD(aad)
+            }
             check(cipher.iv.size == 12)
             val encrypted = cipher.iv + cipher.doFinal(plain)
             staging.outputStream().use { it.write(encrypted); it.fd.sync() }
-            Files.move(staging.toPath(), file.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            Files.move(staging.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
         } finally {
             plain.fill(0)
             staging.delete()
@@ -121,21 +163,23 @@ internal class LocalProfileStore(
 
     fun updateWeeks(owner: String, weeks: Map<LocalDate, SavedWeek>) {
         val saved = read() ?: return
-        if (saved.login.owner == owner) save(saved.login, weeks)
+        if (saved.login.owner == owner) writeProfile(saved.login, weeks)
     }
 
     fun forgetPassword(owner: String) {
         val saved = read() ?: return
         val login = saved.login
         if (login.owner == owner) {
-            save(LocalLogin(login.name, "", login.policy, login.graduate), saved.weeks)
+            writeProfile(LocalLogin(login.name, "", login.policy, login.graduate), saved.weeks)
         }
     }
 
     fun clear() {
         try {
-            Files.deleteIfExists(staging.toPath())
+            Files.deleteIfExists(staging(file).toPath())
             Files.deleteIfExists(file.toPath())
+            Files.deleteIfExists(staging(ledger).toPath())
+            Files.deleteIfExists(ledger.toPath())
         } finally {
             deleteKey()
         }

@@ -25,8 +25,10 @@ internal fun Community(feed: CommunityFeed, account: String) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf<Destination?>(null) }
+    var entry by remember(feed) { mutableStateOf(FeedEntry.Open) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(page) { if (page == null) feed.refresh() }
+    cn.xjtu.launcher.design.ShowSecondaryRoute(page != null)
+    LaunchedEffect(feed, page) { if (page == null) feed.refresh(entry = entry) }
     AnimatedContent(page, label = "社区页面", transitionSpec = {
         val direction = if (targetState == null) -1 else 1
         (slideInHorizontally(tween(230)) { direction * it / 5 } + fadeIn(tween(180)))
@@ -36,7 +38,10 @@ internal fun Community(feed: CommunityFeed, account: String) {
             CommunityHome(feed, scroll, { scope.launch { feed.refresh(true) } },
                 { page = chatPage(it) }, { page = lifePage(it) })
         } else key(attempt) {
-            CommunityWebView(feed.session, target, account, { attempt++ }) { page = null }
+            CommunityWebView(feed.session, target, account, { attempt++ }) {
+                entry = FeedEntry.Return
+                page = null
+            }
         }
     }
 }

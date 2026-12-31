@@ -79,15 +79,16 @@
     </dialog>
     <dialog id="details">
       <form id="fields">
-        <b>发布到 OpenLife</b
-        ><label>标题<input name="title" required maxlength="80" /></label
+        <b>发布到 OpenLife</b>
+        <div class="publication-fields"><label>标题<input name="title" required maxlength="80" /></label
         ><label
           >署名<input name="author" maxlength="20" placeholder="游客" /></label
         ><label
           >主题<input name="tag" maxlength="12" placeholder="校园" /></label
         ><label>导语<textarea name="lead" maxlength="120"></textarea></label
         ><label>后记<textarea name="ps" maxlength="1500"></textarea></label
-        ><small>发布后立即公开，请确认获得受访者同意。</small>
+        ></div>
+        <small>发布后立即公开，请确认获得受访者同意。</small>
         <div class="actions">
           <button type="button" id="cancel">取消</button
           ><button class="blue" type="submit">公开发布</button>

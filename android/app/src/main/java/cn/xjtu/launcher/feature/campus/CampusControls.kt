@@ -25,33 +25,42 @@ internal fun CampusHeader(
     service: Service,
     ink: Color,
     back: () -> Unit,
+    backLabel: String,
     enabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null,
     refresh: () -> Unit
 ) {
     val look = LocalLook.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LauncherIconButton(back, Modifier.skinPill(), waveColor = look.accent) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回校园", tint = profileInk)
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, backLabel, tint = profileInk)
         }
         Column(Modifier.weight(1f)) {
-            Text(service.label, color = ink, style = look.title)
-            Text(service.scope, color = ink.copy(alpha = .82f), fontSize = 13.sp)
+            val name = when (service) {
+                Service.Exams -> "考试安排"
+                Service.Homework -> "课程作业"
+                else -> service.label
+            }
+            Text(name, color = ink, style = if (landscape) androidx.compose.material3.MaterialTheme.typography.titleLarge else look.title,
+                fontWeight = FontWeight.Bold)
+            if (!landscape) Text(service.scope, color = ink.copy(alpha = .82f), fontSize = 13.sp)
         }
         LauncherIconButton(refresh, Modifier.skinPill(), enabled = enabled, waveColor = look.accent) {
             Icon(Icons.Rounded.Refresh, "刷新${service.label}", tint = look.accent.copy(alpha = if (enabled) 1f else .45f))
         }
+        trailing?.invoke()
     }
 }
 
 @Composable
-internal fun CampusFilter(label: String, selected: Boolean, choose: () -> Unit) {
+internal fun CampusFilter(label: String, selected: Boolean, compact: Boolean = false, choose: () -> Unit) {
     val accent = LocalLook.current.accent
-    Box(Modifier.heightIn(min = 48.dp).clip(CircleShape)
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
         .selectable(selected, role = Role.RadioButton, onClick = choose).padding(vertical = 5.dp),
         contentAlignment = Alignment.Center) {
         val fill = if (selected) Modifier.skinPill() else Modifier
-        Text(label, fill.padding(horizontal = 14.dp, vertical = 8.dp),
+        Text(label, fill.padding(horizontal = if (compact) 3.dp else 14.dp, vertical = 8.dp),
             color = if (selected) accent else profileMuted,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp)
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = if (compact) 13.sp else 14.sp)
     }
 }

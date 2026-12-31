@@ -184,59 +184,60 @@ async fn relay(
         // Transport already retries direct -> WebVPN. Never amplify that retry
         // or replay a write. A failed write still updates routes for the next request.
         let retry = retry_read(&req);
+        let alternate = req.extensions().get::<feed::AlternateFeed>().is_some();
+        let (network, selector) = directory.selector();
         let mut attempts = 0;
-        let response = match charon_transport::forward(
-            ctx,
-            endpoint,
-            &directory.selector(),
-            req,
-            &hosts,
-            |_, _| attempts += 1,
-        )
-        .await
-        {
-            // An HTTP error page can arrive over a healthy tunnel. Reuse
-            // the current route once, keeping the original timeout budget.
-            Ok(response)
-                if retry
-                    .as_ref()
-                    .is_some_and(|read| transient_home(read, response.status(), attempts)) =>
+        let response =
+            match charon_transport::forward(ctx, endpoint, &selector, req, &hosts, |_, _| {
+                attempts += 1
+            })
+            .await
             {
-                drop(response);
-                tokio::time::sleep(Duration::from_millis(400)).await;
-                charon_transport::forward(
-                    ctx,
-                    endpoint,
-                    &directory.selector(),
-                    retry.expect("checked above"),
-                    &hosts,
-                    |_, _| {},
-                )
-                .await
-                .map_err(|e| e.status)?
-            }
-            Ok(response) => response,
-            Err(err) if err.refresh_worthy() => {
-                let (new_endpoint, hosts) = directory
-                    .resolve(host, Some(endpoint))
+                // An HTTP error page can arrive over a healthy tunnel. Reuse
+                // the current route once, keeping the original timeout budget.
+                Ok(response)
+                    if retry
+                        .as_ref()
+                        .is_some_and(|read| transient_home(read, response.status(), attempts)) =>
+                {
+                    let status = response.status();
+                    drop(response);
+                    tokio::time::sleep(Duration::from_millis(400)).await;
+                    if directory.selector().0 != network {
+                        return Err(status);
+                    }
+                    charon_transport::forward(
+                        ctx,
+                        endpoint,
+                        &selector,
+                        retry.expect("checked above"),
+                        &hosts,
+                        |_, _| {},
+                    )
                     .await
-                    .map_err(|_| err.status)?;
-                let Some(read) = retry.filter(|_| attempts == 1) else {
-                    return Err(err.status);
-                };
-                charon_transport::forward(
-                    ctx,
-                    new_endpoint,
-                    &directory.selector(),
-                    read,
-                    &hosts,
-                    |_, _| {},
-                )
-                .await
-                .map_err(|e| e.status)?
-            }
-            Err(err) => return Err(err.status),
-        };
+                    .map_err(|e| e.status)?
+                }
+                Ok(response) => response,
+                Err(err) if err.refresh_worthy() && directory.selector().0 == network => {
+                    let (new_endpoint, hosts) = directory
+                        .resolve(host, Some(endpoint))
+                        .await
+                        .map_err(|_| err.status)?;
+                    // A fallback GET need not hit the same gateway again after
+                    // an unchanged Atlas response. Other reads retain their policy.
+                    let Some(read) = retry.filter(|_| {
+                        attempts == 1
+                            && directory.selector().0 == network
+                            && (!alternate || new_endpoint != endpoint)
+                    }) else {
+                        return Err(err.status);
+                    };
+                    charon_transport::forward(ctx, new_endpoint, &selector, read, &hosts, |_, _| {})
+                        .await
+                        .map_err(|e| e.status)?
+                }
+                Err(err) => return Err(err.status),
+            };
         match asset {
             Some(asset) => asset.decode(response, &directory.assets).await,
             None => Ok(response),

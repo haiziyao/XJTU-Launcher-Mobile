@@ -2,11 +2,23 @@
 from pathlib import Path
 import hashlib, os, tempfile, zipfile
 
-name = "Launcher-0.1.0-preview.16-arm64.apk"
-digest = "e47415eb24a7d23653ad85e1248b7066dee8995d5b571622677ecf9be821fb0a"
+name = "Launcher-0.1.0-preview.24-arm64.apk"
+digest = "bd195e3f16ab76aaff4cd03b6de363c474eaaad4f56910575953a90117cd016b"
 build = Path(__file__).resolve().parent / "build"
 build.mkdir(exist_ok=True)
-apk = Path(os.environ.get("LAUNCHER_MAP_APK", Path.home() / "Developer/Task_List/XJTU-Launcher-Mobile/review-30-android" / name))
+# The optional classroom viewer is one self-contained local document. Always
+# restage it, including when the library map is absent or the viewer is disabled.
+import shutil
+source = Path(os.environ.get("LAUNCHER_ROOM_PLUGIN",
+    build.parents[2] / "XJTU-Launcher-Private/target/room-assets/room-plugin"))
+rooms = build / "room-plugin"
+rooms.mkdir(exist_ok=True)
+if (source / "index.html").is_file():
+    shutil.copyfile(source / "index.html", rooms / "index.html")
+else:
+    (rooms / "index.html").unlink(missing_ok=True)
+
+apk = Path(os.environ.get("LAUNCHER_MAP_APK", Path.home() / "Developer/Task_List/XJTU-Launcher-Mobile/preview-24" / name))
 if not apk.exists() and "LAUNCHER_MAP_APK" not in os.environ:
     apk = build / name
     if not apk.exists():
@@ -17,7 +29,7 @@ if not apk.exists() and "LAUNCHER_MAP_APK" not in os.environ:
         print("No local map package. Building without a seat map.")
         raise SystemExit(0)
 if hashlib.sha256(apk.read_bytes()).hexdigest() != digest:
-    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.16 APK.")
+    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.24 APK.")
 with tempfile.TemporaryDirectory(dir=build) as stage, zipfile.ZipFile(apk) as z:
     prefix = "assets/seat-plugin/"
     root = Path(stage) / "plugin"
@@ -32,6 +44,9 @@ with tempfile.TemporaryDirectory(dir=build) as stage, zipfile.ZipFile(apk) as z:
         if not (root / item).is_file():
             raise ValueError(item)
     out = build / "seat-plugin"
+    import runpy
+    script = Path(__file__).resolve().parents[1] / "android/preview/seat_layout.py"
+    runpy.run_path(str(script))["adapt"](root)
     previous = Path(stage) / "previous"
     if out.exists():
         out.rename(previous)

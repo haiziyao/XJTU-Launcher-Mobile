@@ -6,15 +6,67 @@ import cn.xjtu.launcher.design.LocalLook
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import cn.xjtu.launcher.data.CampusTools
 import cn.xjtu.launcher.data.SeatCode
+import cn.xjtu.launcher.diagnostics.Fault
+import cn.xjtu.launcher.guides.guideTarget
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal val LocalMapVisible = staticCompositionLocalOf { mutableStateOf(false) }
 
 private const val ORIGIN = "https://seat-plugin.invalid/"
+
+// A missing snapshot is not necessarily a technical failure. In particular,
+// a changed area or an occupied booking desk must not count as malformed seat data.
+internal data class SeatSnapshot(
+    val free: JSONArray? = null, val needsLogin: Boolean = false, val denied: Boolean = false,
+    val fault: Fault? = null
+)
+
+internal fun seatSnapshot(reply: JSONObject): SeatSnapshot {
+    if (reply.optString("status") == "ok") {
+        val free = reply.optJSONObject("data")?.optJSONArray("free")
+        if (free != null && (0 until free.length()).all { !(free.opt(it) as? String).isNullOrBlank() }) {
+            return SeatSnapshot(free = free)
+        }
+        return SeatSnapshot(fault = Fault.SeatData)
+    }
+    if (reply.optString("status") != "error") return SeatSnapshot(fault = Fault.SeatData)
+    return when (reply.optString("code")) {
+        "LibraryLogin", "CredentialsRequired", "SessionExpired" -> SeatSnapshot(needsLogin = true)
+        "LibraryDenied" -> SeatSnapshot(denied = true)
+        "Parse", "Network", "Unavailable", "Http", "Unexpected", "LibraryUnknown", "" -> SeatSnapshot(fault = Fault.SeatData)
+        "Bridge" -> SeatSnapshot(fault = Fault.Bridge)
+        "BridgeResponse" -> SeatSnapshot(fault = Fault.BridgeResponse)
+        else -> SeatSnapshot()
+    }
+}
+
+// Scope the native colors to library controls. Leave the drawing and its seat legend intact.
+private const val DARK_CONTROLS = """
+    :root{color-scheme:dark}
+    #app>:not(#space),#sheet{
+      --ink:#f5f5f5;--second:#c1c1c1;--mute:#b5b5b5;--line:#ffffff20;--teal:#55deba;
+      --blue-strong:var(--blue);--blue-pale:#303030;--float:inset 0 0 0 1px #ffffff1a;
+      --shine:linear-gradient(transparent,transparent);color:var(--ink)
+    }
+    .glass #app>:not(#space),.glass #sheet{--shine:linear-gradient(135deg,#ffffff0e,transparent 48%,#ffffff06)}
+    html:root #app :is(.surface,.float,#exit23,#mine,#help,#origin,#results,#loading,#message,#map-key),
+    html:root #sheet{background:var(--shine),var(--card);box-shadow:var(--float)}
+    #app :is(#exit23,#origin,#query),#app #lookup button,
+    #app #lookup #find,#app #dimension button{color:var(--ink)}
+    #app #query::placeholder{color:var(--mute)}
+    #app :is(.area-icon,.note,.relation),#sheet :is(.dialog-list,.dialog-title button,.choices24,.count24,.review24){
+      background:#292929;box-shadow:none
+    }
+    #app #lookup button#example,#app .primary,#sheet .primary,#sheet .count24 label:has(:checked){background:var(--blue);color:#070707}
+    #app #panel .seatActions button:disabled{background:#303030;color:var(--mute)}
+    #sheet::backdrop{background:#0009}
+"""
 
 // The document is served from packaged files only. No login session or native
 // command channel is exposed to scripts, including the confirmation token.
@@ -57,10 +109,28 @@ internal fun SeatPlugin(
     }
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
+    val accent = (look.accent.toArgb() and 0xffffff).toString(16).padStart(6, '0')
+    val appearance = "#app>:not(#space),#sheet{--blue:#$accent}" + if (look.dark)
+        "#app>:not(#space),#sheet{--card:rgba(27,27,27,${look.panel.alpha.coerceAtLeast(.84f)})}" + DARK_CONTROLS else ""
+    LaunchedEffect(ready, appearance, look.glass, look.hasImage, look.opacity) {
+        val view = ready ?: return@LaunchedEffect
+        if (view.url?.substringBefore('?') != ORIGIN + "index.html") return@LaunchedEffect
+        view.evaluateJavascript("""
+            (function(){
+              const root=document.documentElement,style=document.getElementById('launcher-seat-theme');
+              if (!style) return;
+              style.textContent=${JSONObject.quote(appearance)};
+              root.classList.toggle('glass',${look.glass});
+              root.classList.toggle('photo',${look.hasImage});
+              root.style.setProperty('--opacity','${look.opacity.coerceIn(35,100)}%');
+            })()
+        """, null)
+    }
     val software = android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
     val page = ORIGIN + "index.html?checkin=$initialCheckin&season=${look.season}&glass=${look.glass}&photo=${look.hasImage}&opacity=${look.opacity}" +
         if (software) "&software=1" else ""
-    AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
+    val guide = if (ready != null) Modifier.guideTarget("spaces.library.map.1") else Modifier
+    AndroidView(modifier = Modifier.fillMaxSize().then(guide), factory = { context ->
         WebView(context).apply {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
@@ -84,7 +154,14 @@ internal fun SeatPlugin(
                     }
                     if (mime != null && request.url.toString().startsWith(ORIGIN) &&
                         path.matches(Regex("[A-Za-z0-9_./-]+")) && ".." !in path) {
-                        val stream = runCatching { context.assets.open("seat-plugin/$path") }.getOrNull()
+                        val stream = runCatching {
+                            val raw = context.assets.open("seat-plugin/$path")
+                            // Apply the same palette before the first frame, without reloading on theme changes.
+                            if (path == "index.html") raw.bufferedReader().use {
+                                it.readText().replaceFirst("</head>",
+                                    "<style id=\"launcher-seat-theme\">$appearance</style></head>").byteInputStream()
+                            } else raw
+                        }.getOrNull()
                         if (stream != null) return WebResourceResponse(mime, "utf-8", stream)
                     }
                     return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
@@ -111,13 +188,8 @@ internal fun SeatPlugin(
                             scope.launch {
                                 val result = tools.booking(JSONObject().put("action", "snapshot")
                                     .put("floor", floor).put("area", area))
-                                val free = result.optJSONObject("data")?.optJSONArray("free")
-                                val code = result.optString("code")
-                                val needsLogin = code in setOf("LibraryLogin", "CredentialsRequired", "SessionExpired")
-                                val denied = code == "LibraryDenied"
-                                if (free == null && !needsLogin && !denied && code != "Superseded") {
-                                    cn.xjtu.launcher.diagnostics.Fault.SeatData.report()
-                                }
+                                val (free, needsLogin, denied, fault) = seatSnapshot(result)
+                                fault?.report()
                                 if (view.isAttachedToWindow) view.evaluateJavascript("window.seatReply($id,$free,$needsLogin,$denied)", null)
                             }
                         }

@@ -1,8 +1,8 @@
 package cn.xjtu.launcher.feature.settings
 
 import cn.xjtu.launcher.diagnostics.Fault
-import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -24,8 +24,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,13 +36,19 @@ import cn.xjtu.launcher.design.components.LauncherCard
 import cn.xjtu.launcher.design.components.LauncherButton
 import cn.xjtu.launcher.design.components.LauncherIconButton
 import cn.xjtu.launcher.design.components.LauncherTextButton
+import cn.xjtu.launcher.guides.guideTarget
+import cn.xjtu.launcher.platform.update.INSTALL_NOTICE
+import cn.xjtu.launcher.platform.update.InstallNotice
 import cn.xjtu.launcher.platform.update.MAX_APK_BYTES
 import cn.xjtu.launcher.platform.update.UpdateRelease
 import cn.xjtu.launcher.platform.update.installUpdate
+import cn.xjtu.launcher.platform.update.isDownloadInterruption
 import cn.xjtu.launcher.platform.update.manifestSource
 import cn.xjtu.launcher.platform.update.parseUpdate
 import cn.xjtu.launcher.platform.update.receive
+import cn.xjtu.launcher.platform.update.receiveApkFile
 import cn.xjtu.launcher.platform.update.transfer
+import cn.xjtu.launcher.platform.update.updates
 import cn.xjtu.launcher.platform.update.verifyArchive
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -60,7 +66,7 @@ fun Updates(back: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val manual = BuildConfig.UPDATE_URL.isBlank()
-    val prefs = remember { context.getSharedPreferences("updates", Context.MODE_PRIVATE) }
+    val prefs = remember(context) { context.updates }
     var address by remember { mutableStateOf(if (manual) prefs.getString("source", "").orEmpty() else "") }
     var step by remember { mutableStateOf(Step.Idle) }
     var detail by remember { mutableStateOf("") }
@@ -70,7 +76,26 @@ fun Updates(back: () -> Unit) {
     var job by remember { mutableStateOf<Job?>(null) }
     val installed = "当前版本 ${BuildConfig.VERSION_NAME} · Android"
 
-    DisposableEffect(Unit) { onDispose { ready?.delete() } }
+    fun showInstallNotice() {
+        if (step != Step.Idle && step != Step.Submitted) return
+        val key = prefs.getString(INSTALL_NOTICE, null) ?: return
+        val notice = InstallNotice.entries.firstOrNull { it.name == key } ?: return
+        step = Step.Failed
+        update = null
+        detail = notice.message
+        prefs.edit().remove(INSTALL_NOTICE).apply()
+    }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == INSTALL_NOTICE) showInstallNotice()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        showInstallNotice()
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+            ready?.delete()
+        }
+    }
     BackHandler { if (step != Step.Installing) back() }
 
     fun reset() {
@@ -90,13 +115,18 @@ fun Updates(back: () -> Unit) {
                 task()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 ensureActive()
+                val retry = update.takeIf { first == Step.Downloading && error.isDownloadInterruption() }
                 reset()
+                update = retry
                 step = Step.Failed
                 detail = when (first) {
                     Step.Checking -> Fault.UpdateCheck.report()
-                    Step.Downloading -> Fault.Download.report()
+                    Step.Downloading -> {
+                        val fallback = Fault.Download.report()
+                        if (retry != null) "下载中断，请检查网络后重新下载。（${Fault.Download.id}）" else fallback
+                    }
                     Step.Installing -> Fault.Installer.report()
                     else -> failure
                 }
@@ -105,6 +135,7 @@ fun Updates(back: () -> Unit) {
     }
 
     fun checkUpdates() {
+        if (job?.isActive == true || step !in listOf(Step.Idle, Step.Failed, Step.Latest, Step.Submitted)) return
         reset()
         val source = runCatching { manifestSource(BuildConfig.UPDATE_URL, address) }.getOrElse {
             detail = if (manual) "请填写不含账号、参数或片段的 HTTPS 清单地址。" else Fault.UpdateCheck.report()
@@ -123,6 +154,8 @@ fun Updates(back: () -> Unit) {
     }
 
     fun prepare(release: UpdateRelease? = null, document: Uri? = null) {
+        if (job?.isActive == true) return
+        if (document == null && (release != update || step !in listOf(Step.Found, Step.Failed))) return
         progress = 0
         val first = if (document == null) Step.Downloading else Step.CheckingFile
         val failure = if (document == null) "下载或校验失败，已丢弃安装包。"
@@ -130,19 +163,19 @@ fun Updates(back: () -> Unit) {
         run(first, failure) {
             val file = File.createTempFile("update-", ".apk", context.cacheDir)
             try {
-                val hash = withContext(Dispatchers.IO) {
-                    file.outputStream().use { out ->
-                        if (document != null) {
+                val hash = if (document != null) {
+                    withContext(Dispatchers.IO) {
+                        file.outputStream().use { out ->
                             require(document.scheme == "content")
                             requireNotNull(context.contentResolver.openInputStream(document)).use { input ->
                                 transfer(input, out, MAX_APK_BYTES) { ensureActive() }
                             }
-                        } else {
-                            val remote = requireNotNull(release)
-                            receive(requireNotNull(remote.url), out, remote.bytes, apk = true) { count ->
-                                progress = (100 * count / remote.bytes).toInt()
-                            }
                         }
+                    }
+                } else {
+                    val remote = requireNotNull(release)
+                    receiveApkFile(remote, file) { count ->
+                        progress = (100 * count / remote.bytes).toInt()
                     }
                 }
                 step = Step.CheckingFile
@@ -167,6 +200,7 @@ fun Updates(back: () -> Unit) {
     }
 
     fun install(release: UpdateRelease) {
+        if (job?.isActive == true || step != Step.Ready || update != release) return
         if (!context.packageManager.canRequestPackageInstalls()) {
             detail = runCatching {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -182,6 +216,7 @@ fun Updates(back: () -> Unit) {
             ready = null
             step = Step.Submitted
             detail = "请按系统提示操作。下次启动时将核对实际版本。"
+            showInstallNotice()
         }
     }
 
@@ -205,7 +240,7 @@ fun Updates(back: () -> Unit) {
                     Box(Modifier.size(65.dp).skinPill(shape = RoundedCornerShape(21.dp), active = true),
                         contentAlignment = Alignment.Center) {
                         if (s in listOf(Step.Checking, Step.CheckingFile, Step.Installing)) {
-                            CircularProgressIndicator(color = Color.White)
+                            CircularProgressIndicator(color = look.onAccent)
                         } else {
                             val glyph = when (s) {
                                 Step.Failed -> Icons.Default.ErrorOutline
@@ -213,7 +248,7 @@ fun Updates(back: () -> Unit) {
                                 Step.Found, Step.Downloading -> Icons.Default.Download
                                 else -> Icons.Default.ArrowUpward
                             }
-                            Icon(glyph, null, Modifier.size(32.dp), Color.White)
+                            Icon(glyph, null, Modifier.size(32.dp), look.onAccent)
                         }
                     }
                 }
@@ -234,10 +269,21 @@ fun Updates(back: () -> Unit) {
                     )
                 }
                 when (step) {
-                    Step.Submitted, Step.Idle, Step.Failed, Step.Latest ->
-                        LauncherButton(onClick = ::checkUpdates) {
+                    Step.Submitted, Step.Idle, Step.Failed, Step.Latest -> if (step == Step.Failed && release != null) {
+                        LauncherButton(onClick = { prepare(release) }) {
+                            Text("重新下载 · %.1f MB".format(release.bytes / 1e6))
+                        }
+                        LauncherTextButton(onClick = ::checkUpdates) { Text("重新检查") }
+                    } else {
+                        LauncherButton(
+                            onClick = ::checkUpdates,
+                            modifier = if (step == Step.Idle && detail.isEmpty() && (!manual || address.isNotBlank()) &&
+                                LocalWindowInfo.current.isWindowFocused
+                            ) Modifier.guideTarget("settings.update.1") else Modifier
+                        ) {
                             Text(if (step == Step.Failed) "重新检查" else "检查更新")
                         }
+                    }
                     Step.Found -> if (release != null) {
                         LauncherButton(onClick = { prepare(release) }) {
                             Text("下载 · %.1f MB".format(release.bytes / 1e6))

@@ -18,10 +18,13 @@ internal suspend fun checkInAfterBooking(
         return booked
     }
     val actions = ticket.optJSONArray("actions")
-    if (actions == null || (0 until actions.length()).none { actions.optString(it) == "checkin" }) {
+    val offered = actions != null && (0 until actions.length()).any { actions.optString(it) == "checkin" }
+    // An unreadable button is inconclusive. Let the read-only preview check the current card once.
+    if (!offered && !ticket.optBoolean("unrecognizedAction")) {
         return outcome("unavailable")
     }
     val draft = send(JSONObject().put("action", "prepareCheckin")).okData()
+    if (draft == null && !offered) return booked // retain L06 and any recognized cancellation
     if (draft == null || !matches(draft) || draft.optString("operation") != "checkin" ||
         draft.optLong("token", -1) <= 0) return outcome("unverified")
     val result = send(JSONObject().put("action", "confirm").put("confirmed", true)

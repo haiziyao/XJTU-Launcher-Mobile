@@ -19,6 +19,12 @@
 3. 仅在用户选择安装时检查授权。直装测试构建声明 REQUEST_INSTALL_PACKAGES，Android 8 及以上用 [canRequestPackageInstalls](https://developer.android.com/reference/android/content/pm/PackageManager#canRequestPackageInstalls()) 检查当前来源，必要时引导用户进入系统设置。拒绝后可继续使用旧版。
 4. 通过 [PackageInstaller](https://developer.android.com/reference/android/content/pm/PackageInstaller) 提交安装，按系统要求处理用户确认、取消和失败。提交之前记录目标版本，下一次启动比对实际 versionCode 再提示升级成功。下载完、校验完或唤起安装器都不能算成功。
 
+### Preview 43 的下载重试与安装结果（2026 年 12 月 30 日）
+
+下载刚开始就断开或提前结束、且已收到的内容不超过 1 MiB 时，等 500 毫秒后从官网入口重新下载一次。新请求从零开始，重新取得临时地址。主动取消、清单错误、地址不合法、摘要或签名校验失败均不做自动重试。第二次仍中断时可手动重新下载。
+
+安装器回调按安装会话匹配，旧会话的取消不应覆盖新会话。系统取消或失败后，更新页显示结果并提供「重新检查」。离开页面时只保留本地结果类别，下次打开显示一次，不保存或展示系统回传的原始诊断。成功仍按启动时的实际版本确认。回归用例见 `DownloadTest` 与 `UpdateOutcomeUiTest`。
+
 ## 首版验收
 
 准备两份连续构建 A 和 B，先用 [apksigner](https://developer.android.com/tools/apksigner) 的 `verify --print-certs` 核对签名。手机安装 A，设置一张测试壁纸和插件开关。将测试清单指向 B，仅在手机端检查、下载、确认安装，重开后核对版本和两项设置，再检查应显示已是最新。记录机型、系统版本、两包版本和实际结果。

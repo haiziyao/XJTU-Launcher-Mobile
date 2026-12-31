@@ -56,45 +56,6 @@ enum ProfileSeason {
     }
 }
 
-struct ProfileGlass: ViewModifier {
-    let radius: CGFloat
-    @AppStorage("profile.glass") private var glass = true
-    @AppStorage("profile.opacity") private var opacity = 0.72
-    @AppStorage("season") private var season = 0
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let palette: [Color] = [.pink, .mint, .orange, .blue]
-        let mode = ProfileSeason.resolved(season)
-        let tint: Color = mode < 0 ? .gray : palette[mode]
-        let surface = LinearGradient(
-            colors: [.white, .white.opacity(0.64), .white.opacity(0.86), .white],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
-        let rim = LinearGradient(
-            colors: [.white, .white.opacity(0.64), tint.opacity(0.20), .white],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
-        return content.background {
-            ZStack {
-                if glass {
-                    tint.opacity(0.08)
-                    surface
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.58), location: 0),
-                            .init(color: .clear, location: 0.27), .init(color: .clear, location: 0.53),
-                            .init(color: .white.opacity(0.32), location: 0.59),
-                            .init(color: .clear, location: 0.8),
-                        ],
-                        startPoint: .topLeading, endPoint: .bottomTrailing)
-                } else {
-                    Color.white
-                }
-            }.opacity(min(1, max(0.35, opacity)))
-        }.clipShape(shape)
-            .overlay(shape.stroke(glass ? AnyShapeStyle(rim) : AnyShapeStyle(Color.white.opacity(0.74))))
-            .shadow(color: tint.opacity(0.055), radius: 9, y: 4)
-    }
-}
-
 private struct ProfileType: ViewModifier {
     let title: Bool
     let heading: Bool
@@ -102,10 +63,7 @@ private struct ProfileType: ViewModifier {
     @AppStorage private var points: Double
     @AppStorage private var weight: Double
     @AppStorage private var style: Int
-    @AppStorage("profile.wall.ink") private var text = 0
-    @AppStorage("profile.wall.cover") private var shade = 0.0
-    @AppStorage("profile.wall.brightness") private var brightness = 0.7
-    @AppStorage("profile.wall.custom") private var custom = false
+    @Environment(\.launcherLook) private var look
     @State private var imported: CGFont?
     @ScaledMetric private var factor: CGFloat = 1
     init(title: Bool, heading: Bool = false) {
@@ -135,9 +93,8 @@ private struct ProfileType: ViewModifier {
             }
             return .system(size: size, weight: tone, design: style == 1 ? .serif : .default)
         }()
-        let light = text == 2 || (text == 0 && custom && brightness * (1 - shade) < 0.58)
-        return content.font(font).foregroundColor(heading ? (light ? Color.white : ink) : nil)
-            .shadow(color: heading && light ? .black.opacity(0.6) : .clear, radius: 2)
+        return content.font(font).foregroundColor(heading ? look.heading : nil)
+            .shadow(color: heading && look.lightText ? .black.opacity(0.6) : .clear, radius: 2)
             .task(id: revision) {
                 guard revision > 0 else { return }
                 imported = try? ImportedFace.read(Data(contentsOf: ImportedFace.path(title)))
@@ -170,6 +127,7 @@ struct ProfileFonts: View {
 }
 
 private struct ProfileFontOptions: View {
+    @Environment(\.launcherLook) private var look
     let title: Bool
     @AppStorage private var revision: Int
     @AppStorage private var size: Double
@@ -195,7 +153,7 @@ private struct ProfileFontOptions: View {
                 Text("手写").tag(2)
                 if revision > 0 { Text("本地").tag(3) }
             }.pickerStyle(.segmented)
-            Button("导入本地字体") { picking = true }.foregroundStyle(rose).disabled(loading)
+            Button("导入本地字体") { picking = true }.foregroundStyle(look.accent).disabled(loading)
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.font]) { result in
                     guard case .success(let source) = result else { return }
                     Task {
@@ -221,7 +179,7 @@ private struct ProfileFontOptions: View {
                         UserDefaults.standard.removeObject(forKey: base + key)
                     }
                 }
-            }.foregroundStyle(rose)
+            }.foregroundStyle(look.accent)
         }.padding(16).glass()
     }
 }
@@ -231,7 +189,7 @@ private enum LocalPhoto {
         URL.applicationSupportDirectory.appendingPathComponent("appearance", isDirectory: true)
             .appendingPathComponent(key + ".jpg")
     }
-    static func save(_ data: Data, key: String, limit: Int) async throws {
+    static func thumbnail(_ data: Data, limit: Int) async throws -> CGImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
@@ -239,8 +197,13 @@ private enum LocalPhoto {
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceThumbnailMaxPixelSize: limit,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                ] as CFDictionary),
-            let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.87)
+                ] as CFDictionary)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        return image
+    }
+
+    static func save(_ image: CGImage, key: String) async throws {
+        guard let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.92)
         else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -266,19 +229,21 @@ private enum LocalPhoto {
 }
 
 private struct PickPhoto: View {
+    @Environment(\.launcherLook) private var look
     let key: String
     let title: String
     let limit: Int
     @Binding var revision: Int
     @AppStorage("profile.wall.custom") private var custom = false
     @State private var selection: PhotosPickerItem?
+    @State private var draft: CropDraft?
     @State private var failure = false
     @State private var loading = false
     var body: some View {
         VStack(spacing: 12) {
             PhotosPicker(selection: $selection, matching: .images) {
                 Label("从相册选择", systemImage: "photo").frame(maxWidth: .infinity)
-            }.buttonStyle(.borderedProminent)
+            }.foregroundStyle(.white).buttonStyle(.borderedProminent)
             if loading { ProgressView() }
             Button(title) {
                 let url = LocalPhoto.file(key)
@@ -290,7 +255,7 @@ private struct PickPhoto: View {
                     if key == "wall" { custom = false }
                     revision += 1
                 } catch { failure = true }
-            }.foregroundStyle(rose)
+            }.foregroundStyle(look.accent)
             if failure { Text("无法处理照片，请重试。").font(.footnote).foregroundStyle(.red) }
         }.disabled(loading).task(id: selection) {
             guard let selection else { return }
@@ -304,10 +269,16 @@ private struct PickPhoto: View {
                 guard let data = try await selection.loadTransferable(type: Data.self) else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
-                try await LocalPhoto.save(data, key: key, limit: limit)
+                let thumbnail = try await LocalPhoto.thumbnail(data, limit: limit)
+                try Task.checkCancellation()
+                draft = CropDraft(image: thumbnail)
+            } catch { if !Task.isCancelled { failure = true } }
+        }.fullScreenCover(item: $draft) { item in
+            PhotoCrop(image: item.image, avatar: key != "wall") { cropped in
+                try await LocalPhoto.save(cropped, key: key)
                 if key == "wall" { custom = true }
                 revision += 1
-            } catch { if !Task.isCancelled { failure = true } }
+            }
         }
     }
 }
@@ -318,7 +289,7 @@ struct ProfileBackdrop: View {
     var showScene = true
     @AppStorage("profile.wall.revision") private var revision = 0
     @AppStorage("profile.wall.blur") private var blur = 0.0
-    @AppStorage("profile.wall.cover") private var cover = 0.0
+    @AppStorage("profile.wall.cover") private var cover = 0.4
     @AppStorage("profile.wall.custom") private var custom = false
     @State private var image: UIImage?
     @Environment(\.scenePhase) private var phase
@@ -344,14 +315,15 @@ struct ProfileBackdrop: View {
 }
 
 struct ProfileAppearance: View {
-    @AppStorage("season") private var season = 0
+    @Environment(\.launcherLook) private var look
+    @AppStorage("season") private var season = -2
     @AppStorage("profile.wall.revision") private var revision = 0
     @AppStorage("profile.wall.blur") private var blur = 0.0
-    @AppStorage("profile.wall.cover") private var cover = 0.0
+    @AppStorage("profile.wall.cover") private var cover = 0.4
     @AppStorage("profile.wall.ink") private var text = 0
     @AppStorage("profile.wall.custom") private var custom = false
-    @AppStorage("profile.opacity") private var opacity = 0.72
-    @AppStorage("profile.glass") private var glass = true
+    @AppStorage("profile.opacity") private var opacity = 0.8
+    @AppStorage("profile.glass") private var glass = false
     private let names = ["春", "夏", "秋", "冬"]
     private var seasonOptions: some View {
         VStack(spacing: 12) {
@@ -369,7 +341,7 @@ struct ProfileAppearance: View {
                                 !custom && season == id ? Color.white : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 12)
                             )
-                            .foregroundStyle(!custom && season == id ? rose : muted)
+                            .foregroundStyle(!custom && season == id ? look.accent : muted)
                     }
                 }
             }.padding(3).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
@@ -391,7 +363,7 @@ struct ProfileAppearance: View {
                         }.frame(height: 88).clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12).stroke(
-                                    !custom && season == id ? rose : .clear, lineWidth: 2))
+                                    !custom && season == id ? look.accent : .clear, lineWidth: 2))
                     }
                 }
             }
@@ -408,8 +380,9 @@ struct ProfileAppearance: View {
             LabeledContent("壁纸", value: "自选壁纸优先显示")
             PickPhoto(key: "wall", title: "恢复主题背景", limit: 2048, revision: $revision)
             if !custom && FileManager.default.fileExists(atPath: LocalPhoto.file("wall").path) {
-                Button("使用上次选择的壁纸") { custom = true }.foregroundStyle(rose)
+                Button("使用上次选择的壁纸") { custom = true }.foregroundStyle(look.accent)
             }
+            ThemeColorPicker()
             ProfileBackdrop(season: season, week: false).frame(height: 120)
                 .overlay(alignment: .topLeading) { Text("日程预览").profileTitle().padding(10) }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -432,6 +405,7 @@ struct ProfileAppearance: View {
 }
 
 struct ProfileAvatar: View {
+    @Environment(\.launcherLook) private var look
     let owner: String
     let editing: Bool
     @AppStorage private var revision: Int
@@ -502,7 +476,7 @@ struct ProfileAvatar: View {
                             zoom = 1
                             x = 0
                             y = 0
-                        }.foregroundStyle(rose)
+                        }.foregroundStyle(look.accent)
                     } else {
                         TextField("文字头像", text: $letter).textFieldStyle(.roundedBorder)
                             .onChange(of: letter) { value in letter = String(value.prefix(1)) }
@@ -525,5 +499,84 @@ struct ProfileAvatar: View {
                 x = 0
                 y = 0
             }
+    }
+}
+
+private struct CropDraft: Identifiable {
+    let id = UUID()
+    let image: CGImage
+}
+
+/// The gesture preview and the final pixel crop share the same clamped transform.
+private struct PhotoCrop: View {
+    let image: CGImage
+    let avatar: Bool
+    let save: (CGImage) async throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var offset = CGSize.zero
+    @State private var zoom: CGFloat = 1
+    @State private var saving = false
+    @State private var error: String?
+    @GestureState private var pan = CGSize.zero
+    @GestureState private var pinch: CGFloat = 1
+
+    var body: some View {
+        GeometryReader { g in
+            let ratio = avatar ? 1 : g.size.width / max(1, g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
+            let width = max(1, min(g.size.width - 32, (g.size.height - 193) * ratio))
+            let crop = CGSize(width: width, height: width / ratio)
+            let factor = max(1, min(5, zoom * pinch))
+            let scale = max(width / CGFloat(image.width), crop.height / CGFloat(image.height)) * factor
+            let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+            let position = clamp(CGSize(width: offset.width + pan.width, height: offset.height + pan.height), size, crop)
+            VStack(spacing: 14) {
+                HStack {
+                    Button("取消") { dismiss() }
+                    Spacer()
+                    Text(avatar ? "裁剪头像" : "裁剪壁纸").font(.headline)
+                    Spacer()
+                    Button(saving ? "保存中" : "完成") { commit(crop, size, position, scale) }.bold()
+                }.frame(height: 44)
+                Spacer(minLength: 0)
+                Image(decorative: image, scale: 1).resizable()
+                    .frame(width: size.width, height: size.height)
+                    .offset(position).frame(width: width, height: crop.height)
+                    .clipShape(RoundedRectangle(cornerRadius: avatar ? width/2 : 22, style: .circular))
+                    .contentShape(Rectangle())
+                    .gesture(DragGesture().updating($pan) { value, state, _ in state = value.translation }
+                        .onEnded { value in
+                            offset = clamp(CGSize(width: offset.width + value.translation.width,
+                                                  height: offset.height + value.translation.height), size, crop)
+                        })
+                    .simultaneousGesture(MagnificationGesture().updating($pinch) { value, state, _ in state = value }
+                        .onEnded { value in zoom = min(5,max(1,zoom * value)) })
+                Text(error ?? "拖动调整位置，双指缩放").font(.footnote).foregroundStyle(error == nil ? muted : .red)
+                HStack {
+                    Text("缩放")
+                    Slider(value: $zoom, in: 1...5)
+                    Button("重置") { zoom = 1; offset = .zero }
+                }.frame(height: 44)
+                Spacer(minLength: 0)
+            }.frame(maxWidth: .infinity).padding(.horizontal,16)
+                .onChange(of: zoom) { _ in offset = position }
+                .disabled(saving)
+        }.background(Color(rgb:0xeff3f8).ignoresSafeArea()).interactiveDismissDisabled(saving)
+    }
+
+    private func clamp(_ proposed: CGSize, _ size: CGSize, _ crop: CGSize) -> CGSize {
+        let x = max(0, (size.width - crop.width)/2), y = max(0, (size.height - crop.height)/2)
+        return CGSize(width:max(-x,min(x,proposed.width)),height:max(-y,min(y,proposed.height)))
+    }
+
+    private func commit(_ crop: CGSize, _ size: CGSize, _ position: CGSize, _ scale: CGFloat) {
+        let rect = CGRect(x: ((size.width - crop.width)/2 - position.width)/scale,
+                          y: ((size.height - crop.height)/2 - position.height)/scale,
+                          width: crop.width/scale, height: crop.height/scale)
+        guard !saving, let cropped = image.cropping(to: rect.integral) else { return }
+        saving = true
+        Task {
+            do { try await save(cropped); dismiss() }
+            catch { self.error = Fault.portrait.report(); saving = false }
+        }
     }
 }

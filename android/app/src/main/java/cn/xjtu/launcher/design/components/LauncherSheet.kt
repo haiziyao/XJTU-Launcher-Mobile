@@ -2,6 +2,7 @@
 
 package cn.xjtu.launcher.design.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,35 +14,71 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import cn.xjtu.launcher.design.profileInk
 import cn.xjtu.launcher.design.LocalLook
 import kotlinx.coroutines.launch
 
+// Material 3 creates a separate transparent dialog window using the system theme.
 @Composable
-internal fun LauncherSheet(title: String, close: () -> Unit, content: @Composable ColumnScope.(() -> Unit) -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+private fun DarkSheetBars() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        val lightStatus = bars.isAppearanceLightStatusBars
+        val lightNavigation = bars.isAppearanceLightNavigationBars
+        val contrast = Build.VERSION.SDK_INT >= 29 && window.isNavigationBarContrastEnforced
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = lightStatus
+            bars.isAppearanceLightNavigationBars = lightNavigation
+            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = contrast
+        }
+    }
+}
+
+@Composable
+internal fun LauncherSheet(
+    title: String, close: () -> Unit, canDismiss: Boolean = true,
+    listContent: Boolean = false,
+    content: @Composable ColumnScope.(() -> Unit) -> Unit
+) {
+    val dismissible by rememberUpdatedState(canDismiss)
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || dismissible })
     val scope = rememberCoroutineScope()
     val dismiss: () -> Unit = {
         scope.launch {
             state.hide()
-            if (!state.isVisible) close()
+            if (!state.isVisible && dismissible) close()
         }
     }
-    ModalBottomSheet(onDismissRequest = close, containerColor = LocalLook.current.dialogSurface,
+    val look = LocalLook.current
+    val closeSurface = if (look.dark) look.bloom else look.surface
+    ModalBottomSheet(onDismissRequest = { if (dismissible) close() }, containerColor = look.dialogSurface,
         sheetState = state) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 20.dp),
+        if (look.dark) DarkSheetBars()
+        // A filtered list keeps the same viewport, even when narrowing to a single result.
+        val size = if (listContent) Modifier.fillMaxHeight(.90f) else Modifier
+        Column(size.fillMaxWidth().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), color = profileInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                LauncherIconButton(dismiss, Modifier.background(Color.White, CircleShape)) {
+                LauncherIconButton(dismiss, Modifier.background(closeSurface, CircleShape), enabled = canDismiss) {
                     Icon(Icons.Default.Close, "关闭", tint = profileInk)
                 }
             }
-            content(dismiss)
+            val body = if (listContent) Modifier.weight(1f)
+                else Modifier.verticalScroll(rememberScrollState())
+            Column(body.fillMaxWidth().padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)) { content(dismiss) }
         }
     }
 }

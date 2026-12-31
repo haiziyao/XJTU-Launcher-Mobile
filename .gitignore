@@ -39,3 +39,4 @@ __pycache__/
 *.xcarchive/
 *.xcresult/
 android/app/src/main/assets/seat-plugin/
+android/app/src/main/assets/room-plugin/

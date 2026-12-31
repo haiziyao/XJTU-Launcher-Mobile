@@ -24,7 +24,7 @@ internal fun LauncherButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
-    Button(onClick, modifier.indication(source, PressFeedback(Color.White, .97f, shape, 40.dp)),
+    Button(onClick, modifier.indication(source, PressFeedback(colors.contentColor, .97f, shape, 40.dp)),
         enabled = enabled, shape = shape, colors = colors, interactionSource = source, content = content)
 }
 

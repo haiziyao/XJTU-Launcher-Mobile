@@ -1,15 +1,19 @@
 import SwiftUI
 
 struct ProfileView: View {
+    @Environment(\.launcherLook) private var look
     @EnvironmentObject private var session: SchoolSession
-    @AppStorage("season") private var season = 0
-    @AppStorage("profile.glass") private var glass = true
+    @AppStorage("season") private var season = -2
+    @AppStorage("profile.glass") private var glass = false
     @AppStorage("profile.wall.custom") private var wallpaper = false
     @State private var route: String?
     @State private var confirming = false
     let demo: Bool
     let leaveDemo: () -> Void
     var initialService: String? = nil
+    var closeShortcut: (() -> Void)? = nil
+    @Environment(\.launcherWindow) private var window
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var owner: String {
         demo ? "offline" : session.accountScope
@@ -32,22 +36,29 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                if route != nil {
-                    SymbolButton(symbol: "chevron.left", title: "返回") { route = nil }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(route ?? "我的").profileTitle()
-                    Text("XJTU Launcher · \(theme)").font(.footnote).foregroundStyle(muted)
-                }
-                Spacer()
-            }.padding(.horizontal, 4)
+        VStack(alignment: .leading, spacing: window.landscape ? 6 : 14) {
+            if route != "校园登录" {
+                header
+            }
             if route == "校园登录" {
-                AccountLoginView()
+                AccountLoginView(close: { route = "账号管理" })
+            } else if route == "关于与反馈" {
+                AboutView()
+            } else if route == nil && window.landscape {
+                SplitPanes(0.42) {
+                    GeometryReader { area in
+                        ScrollView {
+                            landscapeIdentity.frame(minHeight: area.size.height)
+                        }.glass()
+                    }
+                } second: {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) { settings }
+                    }
+                }
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: route == nil ? Spacing.related : Spacing.page) {
                         switch route {
                         case "外观与壁纸": ProfileAppearance()
                         case "字体美化": ProfileFonts()
@@ -56,10 +67,12 @@ struct ProfileView: View {
                         case "检查更新": ProfileUpdates()
                         default: main
                         }
-                    }.padding(.horizontal, 1).padding(.bottom, 18)
+                    }.padding(.bottom, Spacing.page)
                 }.scrollIndicators(.hidden)
             }
         }
+        .preference(key: SecondaryRoute.self, value: route != nil)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: route)
         .onAppear { route = initialService }
         .onChange(of: initialService) { route = $0 }
         .onChange(of: session.sessionID) { _ in
@@ -73,7 +86,62 @@ struct ProfileView: View {
         }
     }
 
+    private var header: some View {
+            HStack {
+                if route != nil {
+                    SymbolButton(symbol: "chevron.left", title: "返回") {
+                        if let closeShortcut, initialService == route { closeShortcut() } else { route = nil }
+                    }
+                }
+                if window.landscape {
+                    Text(route ?? "我的").font(.title2.bold()).foregroundStyle(look.heading)
+                        .frame(minHeight: 44)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(route ?? "我的").profileTitle()
+                        if route != "关于与反馈" {
+                            Text(route == nil ? "XJTU Launcher" : theme).font(.footnote).foregroundStyle(look.caption)
+                        }
+                    }
+                }
+                Spacer()
+            }.padding(.horizontal, 4)
+    }
+
     @ViewBuilder private var main: some View {
+        identity
+        settings
+        if demo {
+            Button("返回校园登录", action: leaveDemo)
+                .foregroundStyle(.white).buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+        }
+    }
+
+    private var landscapeIdentity: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                ProfileAvatar(owner: owner, editing: false).id(owner)
+                Spacer(minLength: 0)
+                Button("更换头像") { route = "个人头像" }
+                    .font(.subheadline).foregroundStyle(look.accent).frame(minHeight: 44)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(displayName).font(.headline).accessibilityIdentifier("profile.name")
+                Text(status).font(.subheadline).foregroundStyle(muted)
+                    .accessibilityIdentifier("profile.status")
+            }.fixedSize(horizontal: false, vertical: true)
+            Button {
+                if demo { leaveDemo() }
+                else { route = session.isLoggedIn ? "账号管理" : "校园登录" }
+            } label: {
+                Text(demo ? "返回校园登录" : session.isLoggedIn ? "管理账号" :
+                        session.offline ? "重新登录" : "校园登录")
+                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 32)
+            }.buttonStyle(.borderedProminent).foregroundStyle(.white).disabled(session.busy)
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var identity: some View {
         HStack(spacing: 12) {
             Button {
                 route = "账号管理"
@@ -87,9 +155,12 @@ struct ProfileView: View {
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }
-            Button("更换头像") { route = "个人头像" }.font(.subheadline).foregroundStyle(rose)
+            Button("更换头像") { route = "个人头像" }.font(.subheadline).foregroundStyle(look.accent)
         }.padding(16).glass()
-        Text("个性化").font(.headline)
+    }
+
+    @ViewBuilder private var settings: some View {
+        Text("个性化").font(.headline).foregroundStyle(look.heading).padding(.top, window.landscape ? 0 : Spacing.page)
         VStack(spacing: 0) {
             link("photo", "外观与壁纸", theme)
             Divider().padding(.leading, 58)
@@ -97,16 +168,14 @@ struct ProfileView: View {
             Divider().padding(.leading, 58)
             link("person", "个人头像", "本地照片或文字头像")
         }.glass()
-        Text("应用").font(.headline)
+        Text("应用").font(.headline).foregroundStyle(look.heading).padding(.top, Spacing.page)
         VStack(spacing: 0) {
             link("person.crop.circle", "账号管理", "身份与登录方式")
             Divider().padding(.leading, 58)
             link("arrow.down.circle", "检查更新", "当前版本 \(ProfileUpdates.version)")
+            Divider().padding(.leading, 58)
+            link("info.circle", "关于与反馈", "版本、隐私与开源许可")
         }.glass()
-        if demo {
-            Button("返回校园登录", action: leaveDemo)
-                .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
-        }
     }
 
     private func link(_ icon: String, _ title: String, _ detail: String) -> some View {
@@ -114,7 +183,7 @@ struct ProfileView: View {
             route = title
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: icon).foregroundStyle(rose).frame(width: 32, height: 32).glass(12)
+                Image(systemName: icon).foregroundStyle(look.accent).frame(width: 32, height: 32).glass(12)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.body.weight(.medium))
                     Text(detail).font(.caption).foregroundStyle(muted)
@@ -122,7 +191,7 @@ struct ProfileView: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(muted)
             }.padding(.horizontal, 16).padding(.vertical, 13).contentShape(Rectangle())
-        }
+        }.accessibilityIdentifier(title)
     }
 
     private var accountCard: some View {
@@ -130,7 +199,7 @@ struct ProfileView: View {
             Text(displayName).font(.headline)
             if demo {
                 Text("离线体验使用示例数据。")
-                Button("返回校园登录", action: leaveDemo).buttonStyle(.borderedProminent)
+                Button("返回校园登录", action: leaveDemo).foregroundStyle(.white).buttonStyle(.borderedProminent)
             } else {
                 Text(session.offline ? (session.error ?? status) : status).foregroundStyle(muted)
                 LabeledContent("教务身份", value: session.postgraduate ? "研究生" : "本科生")
@@ -138,7 +207,7 @@ struct ProfileView: View {
                     "访问通道", value: ["auto": "自动", "direct": "直连", "webvpn": "WebVPN"][session.policy] ?? "自动")
                 LabeledContent("记住登录信息", value: session.remember ? "开启" : "关闭")
                 if session.offline || !session.isLoggedIn {
-                    Button("重新登录") { route = "校园登录" }.buttonStyle(.borderedProminent).disabled(session.busy)
+                    Button("重新登录") { route = "校园登录" }.foregroundStyle(.white).buttonStyle(.borderedProminent).disabled(session.busy)
                 }
                 Button("退出当前账号", role: .destructive) { confirming = true }
                     .buttonStyle(.bordered).disabled(session.busy)
@@ -148,6 +217,7 @@ struct ProfileView: View {
 }
 
 private struct ProfileUpdates: View {
+    @Environment(\.launcherLook) private var look
     private struct Release: Decodable {
         let versionName: String
         let versionCode: Int
@@ -171,7 +241,7 @@ private struct ProfileUpdates: View {
                 Text(release.versionCode > build ? "发现新版本 \(release.versionName)" : "已是最新版本")
                 Text(verbatim: release.notes).font(.subheadline).foregroundStyle(muted)
             } else if failed {
-                Text("暂时无法获取版本信息。")
+                Text(Fault.update.message)
                 Button("重试") { reload += 1 }.buttonStyle(.bordered)
             } else {
                 ProgressView("正在检查更新…")
@@ -179,8 +249,9 @@ private struct ProfileUpdates: View {
             if let url = release?.infoURL, url.scheme == "https", url.host == "xjtu-launcher.cn",
                 url.path == "/ios/" || url.path == "/ios"
             {
-                Link("查看官网安装说明", destination: url).foregroundStyle(rose)
+                Link("查看官网安装说明", destination: url).foregroundStyle(look.accent)
             } else {
+                Link("查看官网安装说明", destination: URL(string: "https://xjtu-launcher.cn/ios/")!)
                 Text("此测试包需自行签名，不能直接安装或覆盖升级。").font(.footnote).foregroundStyle(muted)
             }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading).glass()
@@ -198,7 +269,7 @@ private struct ProfileUpdates: View {
                     try Task.checkCancellation()
                     release = manifest
                 } catch {
-                    if !Task.isCancelled { failed = true }
+                    if !Task.isCancelled { failed = true; Fault.update.report() }
                 }
             }
     }

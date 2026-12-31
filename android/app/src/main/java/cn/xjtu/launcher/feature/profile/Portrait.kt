@@ -1,5 +1,7 @@
 package cn.xjtu.launcher.feature.profile
 
+import cn.xjtu.launcher.guides.guideTarget
+
 import cn.xjtu.launcher.diagnostics.Fault
 import android.content.Context
 import android.graphics.Bitmap
@@ -115,8 +117,8 @@ internal fun Avatar(a: Portrait, large: Boolean = false) {
                     ((size.width - w) / 2 + a.x * size.width).roundToInt(),
                     ((size.height - h) / 2 + a.y * size.height).roundToInt()))
             }
-        } else if (a.letter.isEmpty()) Icon(Icons.Rounded.PersonOutline, null, tint = LocalLook.current.accent)
-        else Text(a.letter, color = profileInk, fontSize = if (large) 56.sp else 22.sp,
+        } else if (a.letter.isEmpty()) Icon(Icons.Rounded.PersonOutline, null, tint = LocalLook.current.accentFill)
+        else Text(a.letter, color = lightInk, fontSize = if (large) 56.sp else 22.sp,
             lineHeight = if (large) 68.sp else 28.sp)
     }
 }
@@ -135,7 +137,7 @@ internal fun PortraitPage(a: Portrait, name: String) {
     }
     LauncherCard {
         ProfileEntry(Icons.Rounded.PhotoCamera, if (a.image == null) "从相册选择" else "更换照片",
-            "圆形裁剪 · 仅在本机保存", { if (!a.busy) picker() })
+            "圆形裁剪 · 仅在本机保存", { if (!a.busy) picker() }, modifier = Modifier.guideTarget("profile.avatar.1"))
     }
     LauncherCard {
         if (a.image == null) {
@@ -143,7 +145,7 @@ internal fun PortraitPage(a: Portrait, name: String) {
                 colors.forEachIndexed { i, color ->
                     Box(Modifier.size(42.dp).clip(CircleShape).background(color)
                         .clickable(onClickLabel = "底色 ${i+1}") { a.color = i; a.save() }, Alignment.Center) {
-                        if (a.color == i) Icon(Icons.Rounded.Check, "已选", tint = LocalLook.current.accent)
+                        if (a.color == i) Icon(Icons.Rounded.Check, "已选", tint = LocalLook.current.accentFill)
                     }
                 }
             }

@@ -44,6 +44,9 @@ protocol SessionPersistence: Actor {
 // Only the credential and a per-login random key go in the Keychain.
 // Course snapshots can exceed the size of a single keychain item.
 actor SessionStore: SessionPersistence {
+    // A failed deletion must not silently restore a signed-out account on
+    // the next launch. This flag contains neither an account nor a credential.
+    private let pendingDeletion = "school.pendingCredentialDeletion"
     private struct Credential: Codable {
         let login: SessionLogin
         let key: Data
@@ -82,6 +85,10 @@ actor SessionStore: SessionPersistence {
     }
 
     func restore() throws -> (SessionLogin, SessionSnapshot?)? {
+        if UserDefaults.standard.bool(forKey: pendingDeletion) {
+            do { try clear() } catch { throw SessionError("CleanupPending") }
+            return nil
+        }
         guard let item = try read() else { return nil }
         guard let data = try? Data(contentsOf: cacheURL()),
             let box = try? AES.GCM.SealedBox(combined: data),
@@ -93,6 +100,7 @@ actor SessionStore: SessionPersistence {
     }
 
     func save(_ login: SessionLogin) throws {
+        if UserDefaults.standard.bool(forKey: pendingDeletion) { try clear() }
         let previous = try read()
         let sameOwner = previous?.login.scope == login.scope
         let key = (sameOwner ? previous?.key : nil) ?? SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
@@ -110,6 +118,7 @@ actor SessionStore: SessionPersistence {
     }
 
     func saveWeeks(_ snapshot: SessionSnapshot) throws {
+        guard !UserDefaults.standard.bool(forKey: pendingDeletion) else { return }
         guard let item = try read(), item.login.scope == snapshot.scope else { return }
         let box = try AES.GCM.seal(JSONEncoder().encode(snapshot), using: SymmetricKey(data: item.key))
         guard let data = box.combined else { throw SessionError("Storage") }
@@ -117,8 +126,10 @@ actor SessionStore: SessionPersistence {
     }
 
     func clear() throws {
+        UserDefaults.standard.set(true, forKey: pendingDeletion)
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw SessionError("Storage") }
         try? FileManager.default.removeItem(at: cacheURL())
+        UserDefaults.standard.removeObject(forKey: pendingDeletion)
     }
 }

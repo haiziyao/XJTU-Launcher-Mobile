@@ -24,106 +24,53 @@ private enum LibraryCampus: String, CaseIterable {
     }
 }
 
-// Only the server's short-lived draft can lead to a mutation. Keep it in
-// memory and bind it to the same login, including after reauthentication.
-enum LibraryAction: Equatable {
-    case current
-    case prepare(floor: String, area: String, seat: String)
-    case prepareCancel
-    case confirm(token: UInt64, cancelling: Bool)
-
-    var params: [String: Any] {
-        switch self {
-        case .current: return ["action": "current"]
-        case .prepare(let floor, let area, let seat):
-            return ["action": "prepare", "floor": floor, "area": area, "seat": seat]
-        case .prepareCancel: return ["action": "prepareCancel"]
-        case .confirm(let token, _): return ["action": "confirm", "token": token, "confirmed": true]
-        }
-    }
-
-    var writes: Bool {
-        if case .confirm = self { return true }
-        return false
-    }
-}
-
-struct LibraryReview: Identifiable {
-    let id = UUID()
-    let title, message: String
-    var next: LibraryAction?
-    var button = "关闭"
-    static let unknown = "未能核实学校记录，请先查询我的预约，避免重复提交。"
-
-    static func parse(_ data: [String: Any], for action: LibraryAction) -> Self {
-        let invalid = Self(title: "图书馆", message: unknown)
-        switch action {
-        case .prepare, .prepareCancel:
-            guard let token = data["token"] as? UInt64, token > 0,
-                let cancel = data["cancel"] as? Bool, cancel == (action == .prepareCancel),
-                let area = data["area"] as? String, let seat = data["seat"] as? String,
-                !area.isEmpty, !seat.isEmpty
-            else { return invalid }
-            if case .prepare(_, _, let expected) = action, seat != expected { return invalid }
-            return Self(
-                title: cancel ? "确认取消预约？" : "现在预约这个座位？",
-                message: "\(area) · \(seat)", next: .confirm(token: token, cancelling: cancel),
-                button: cancel ? "确认取消" : "确认预约")
-        case .confirm(_, true):
-            guard data["result"] as? String == "cancelled" else { return invalid }
-            return Self(title: "已取消预约", message: "学校系统已无当前预约。")
-        case .current, .confirm(_, false):
-            if action == .current && data["ticket"] is NSNull {
-                return Self(title: "我的预约", message: "暂无预约")
-            }
-            guard action == .current || data["result"] as? String == "booked",
-                let ticket = data["ticket"] as? [String: Any],
-                let area = ticket["area"] as? String, let seat = ticket["seat"] as? String,
-                !area.isEmpty, !seat.isEmpty
-            else { return invalid }
-            let canCancel = ticket["canCancel"] as? Bool == true
-            return Self(
-                title: action == .current ? "我的预约" : "预约成功",
-                message: "\(area) · \(seat)\n" + (ticket["state"] as? String ?? ""),
-                next: canCancel ? .prepareCancel : nil, button: canCancel ? "取消预约" : "关闭")
-        }
-    }
-
-    static func reason(_ error: Error, writing: Bool = false) -> String {
-        switch (error as? SessionError)?.code {
-        case "LibraryUnknown": return unknown
-        case "LibraryTaken": return "该座位已不可用，请刷新后重新选择。"
-        case "LibraryArea": return "分区信息已变化，请刷新后重新选择。"
-        case "LibraryExisting": return "已有预约，请先查看我的预约。"
-        case "LibraryNoCancel", "LibraryChanged": return "当前记录已变化或不允许取消。"
-        case "LibraryExpired": return "确认已失效，请重新查看。"
-        case "LibraryBusy": return "正在处理上一次请求。"
-        case "LibraryLogin": return "图书馆需要重新登录，请重新认证后重试。"
-        case "LibraryDenied": return "图书馆拒绝了本次查询。"
-        case "Parse": return writing ? unknown : "学校返回的座位信息暂时无法识别。"
-        case "Rejected": return "该座位暂不支持即时预约。"
-        default: return writing ? unknown : error.localizedDescription
-        }
-    }
-}
-
 private let seatPluginInstalled =
     Bundle.main.url(
         forResource: "index", withExtension: "html", subdirectory: "seat-plugin") != nil
 
 struct LibraryView: View {
+    @Binding var mapReady: Bool
+    let closeShortcut: (() -> Void)?
+    @Environment(\.launcherWindow) private var window
     @Environment(\.dismiss) private var dismiss
     @State private var sampleSeat: String?
+    @State private var demoMenu: String?
+    @State private var demoScanner = false
+    @State private var previewScan: SeatCode?
     @EnvironmentObject private var session: SchoolSession
 
     var body: some View {
         Group {
             if let id = session.sessionID {
-                LibrarySeats(login: id).id(id)
+                LibrarySeats(login: id, mapReady: $mapReady, closeShortcut: closeShortcut).id(id)
             } else if seatPluginInstalled {
                 VStack(spacing: 8) {
-                    Text("示例空座 · 离线体验，不能预约").font(.subheadline.bold()).padding(10).glass()
-                    SeatMapView(onSeat: { _, _, seat in sampleSeat = seat }, onClose: { dismiss() })
+                    Text("示例空座 · 离线体验，不能预约").font(.subheadline.bold())
+                        .padding(.horizontal, 12).padding(.vertical, window.landscape ? 3 : 10).glass()
+                    SeatMapView(
+                        mapReady: $mapReady,
+                        onSeat: { _, _, seat in sampleSeat = seat },
+                        onClose: { if let closeShortcut { closeShortcut() } else { dismiss() } },
+                        scanned: previewScan,
+                        onScan: { code, floor in
+                            previewScan = nil
+                            if floor != nil { sampleSeat = code.seat } else { demoMenu = "未找到该座位，请核对座号。" }
+                        },
+                        menu: { item in
+                            if item == "scan" { demoScanner = true } else { demoMenu = "登录校园账号后可查看实时列表与我的预约。" }
+                        }).ignoresSafeArea(.keyboard)
+                }
+                .sheet(isPresented: $demoScanner) {
+                    SeatScanner { code in
+                        previewScan = code
+                        if code == nil { demoMenu = "无法识别座位，请在地图中输入座位号。" }
+                    }
+                }
+                .alert("离线体验", isPresented: Binding(get: { demoMenu != nil }, set: { if !$0 { demoMenu = nil } }))
+                {
+                    Button("关闭", role: .cancel) {}
+                } message: {
+                    Text(demoMenu ?? "")
                 }
                 .alert(
                     "示例座位",
@@ -146,6 +93,8 @@ private struct LibrarySeats: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showMap = seatPluginInstalled
     let login: UInt64
+    @Binding var mapReady: Bool
+    let closeShortcut: (() -> Void)?
     @State private var campus = LibraryCampus.xingqing
     @State private var level = 2
     @State private var areas: [LibraryArea] = []
@@ -155,57 +104,145 @@ private struct LibrarySeats: View {
     @State private var loading = true
     @State private var problem: String?
     @State private var booking = false
+    @State private var changing = false
+    @State private var ticketSeat = ""
+    @State private var canChange = false
+    @State private var scanner = false
+    @State private var scan: SeatCode?
+    @State private var scannedPreview = false
+    @State private var revision = 0
+    @AppStorage("library.autoCheckin") private var automatic = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var review: LibraryReview?
     @State private var operation: Task<Void, Never>?
 
     private var floor: String { "\(campus.rawValue)\(level)floor" }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Button("我的预约") { perform(.current) }
-                Spacer()
-                if seatPluginInstalled {
-                    Button(showMap ? "座位列表" : "座位地图") {
-                        showMap.toggle()
-                        refresh(clearAreas: true)
-                    }
+        VStack(spacing: 8) {
+            if changing {
+                HStack {
+                    Text("选择新座位，确认后才会换座")
                     Spacer()
-                }
-                Button {
-                    refresh(clearAreas: true)
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-            }.padding().glass()
+                    Button("退出换座") { changing = false }
+                }.font(.footnote).padding(12).glass()
+            }
             if showMap {
-                if booking { ProgressView() }
                 SeatMapView(
+                    mapReady: $mapReady,
                     onSeat: { floor, area, seat in
-                        guard showMap, review == nil else { return }
-                        perform(.prepare(floor: floor, area: area, seat: seat))
-                    }, onClose: { if !booking { dismiss() } }
+                        choose(floor, area, seat)
+                    }, onClose: {
+                        guard !booking else { return }
+                        if let closeShortcut { closeShortcut() } else { dismiss() }
+                    },
+                    ticketSeat: ticketSeat, canChange: canChange, scanned: scan,
+                    onScan: { item, floor in
+                        scan = nil
+                        guard let floor else {
+                            review = LibraryReview(title: "无法识别座位", message: "未找到对应分区与座号，请在地图中输入座位号。")
+                            return
+                        }
+                        choose(floor, item.area, item.seat, scanned: true)
+                    }, menu: menu
                 )
-                .id(requestID)
-                .allowsHitTesting(!booking)
+                .ignoresSafeArea(.keyboard).id(requestID)
             } else {
+                HStack {
+                    Button("我的预约") { perform(.current) }
+                    Spacer()
+                    if seatPluginInstalled {
+                        Button("座位地图") {
+                            showMap = true
+                            refresh(clearAreas: true)
+                        }
+                        Spacer()
+                    }
+                    Button {
+                        refresh(clearAreas: true)
+                    } label: {
+                        Label("刷新", systemImage: "arrow.clockwise")
+                    }
+                }.padding().glass()
                 filtersAndSeats
             }
         }
-        .disabled(booking)
-        .task(id: requestID) { if !showMap { await load(requestID) } }
-        .onDisappear { operation?.cancel() }
-        .alert(item: $review) { entry in
-            guard let next = entry.next else {
-                return Alert(
-                    title: Text(entry.title), message: Text(entry.message),
-                    dismissButton: .default(Text("关闭")))
+        .disabled(booking || review != nil)
+        .accessibilityHidden(review != nil)
+        .overlay {
+            if booking {
+                ProgressView("正在核对…").padding().background(
+                    .regularMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
-            return Alert(
-                title: Text(entry.title), message: Text(entry.message),
-                primaryButton: .default(Text(entry.button)) { perform(next) },
-                secondaryButton: .cancel(Text("返回")))
         }
+        .overlay {
+            if let entry = review {
+                BookingDialog(
+                    entry: entry, automatic: automatic, scanned: scannedPreview,
+                    scanAvailable: seatPluginInstalled && ticketSeat.isEmpty && entry.title == "我的预约",
+                    close: { review = nil },
+                    action: { next, arrived in
+                        review = nil
+                        perform(next, arrived: arrived)
+                    },
+                    option: { key in
+                        review = nil
+                        if key == "change" {
+                            changing = true
+                        } else if key == "scan" {
+                            menu("scan")
+                        } else {
+                            perform(.manage(key))
+                        }
+                    }
+                ).id(entry.id).transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: review?.id)
+        .sheet(isPresented: $scanner) {
+            SeatScanner { item in
+                guard let item else {
+                    review = LibraryReview(title: "无法识别座位", message: "请扫描图书馆的座位二维码，或在地图中输入座位号。")
+                    return
+                }
+                showMap = true
+                scan = item
+            }
+        }
+        .task {
+            let initial = revision
+            if let reply = try? await session.library.run(
+                session, params: ["action": "current"], interactive: false),
+                initial == revision, !Task.isCancelled, session.sessionID == login
+            {
+                setTicket(reply["data"] as? SchoolSession.Payload)
+            }
+        }
+        .task(id: requestID) { if !showMap { await load(requestID) } }
+        .onDisappear { if !scanner { operation?.cancel() } }
+    }
+
+    private func menu(_ key: String) {
+        guard !booking, review == nil else { return }
+        switch key {
+        case "mine": perform(.current)
+        case "scan": scanner = true
+        case "list":
+            mapReady = false
+            showMap = false
+            refresh(clearAreas: true)
+        default: break
+        }
+    }
+    private func setTicket(_ data: SchoolSession.Payload?) {
+        let ticket = data?["ticket"] as? SchoolSession.Payload
+        ticketSeat = ticket?["seat"] as? String ?? ""
+        canChange = data?["autoCheckin"] as? String != "unverified" && ticket?["canChange"] as? Bool == true
+    }
+    private func choose(_ floor: String, _ area: String, _ seat: String, scanned: Bool = false) {
+        guard review == nil, !booking else { return }
+        scannedPreview = scanned
+        perform(.prepare(floor: floor, area: area, seat: seat, change: changing || canChange))
     }
 
     @ViewBuilder private var filtersAndSeats: some View {
@@ -214,8 +251,10 @@ private struct LibrarySeats: View {
             selection: Binding(
                 get: { campus },
                 set: {
+                    guard $0 != campus else { return }
                     campus = $0
                     level = $0.floors.lowerBound
+                    area = ""
                     refresh(clearAreas: true)
                 })
         ) {
@@ -226,7 +265,9 @@ private struct LibrarySeats: View {
             selection: Binding(
                 get: { level },
                 set: {
+                    guard $0 != level else { return }
                     level = $0
+                    area = ""
                     refresh(clearAreas: true)
                 })
         ) {
@@ -248,6 +289,7 @@ private struct LibrarySeats: View {
         if loading || booking { ProgressView() }
         if let problem {
             Text(problem).foregroundStyle(muted)
+            Button("重试") { refresh() }
         } else if !loading {
             if areas.isEmpty { Text("该层暂无可查询区域") } else { seatList }
         }
@@ -263,7 +305,7 @@ private struct LibrarySeats: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 77))], spacing: 8) {
                 ForEach(seats, id: \.self) { seat in
                     Button {
-                        perform(.prepare(floor: floor, area: area, seat: seat))
+                        choose(floor, area, seat)
                     } label: {
                         Text(seat).frame(maxWidth: .infinity, minHeight: 44).glass(12)
                     }
@@ -273,10 +315,8 @@ private struct LibrarySeats: View {
     }
 
     private func refresh(clearAreas: Bool = false) {
-        if clearAreas {
-            area = ""
-            areas = []
-        }
+        // Clear the directory on refresh, keeping this floor's chosen ID until the new list arrives.
+        if clearAreas { areas = [] }
         problem = nil
         loading = true
         seats = []
@@ -288,43 +328,106 @@ private struct LibrarySeats: View {
         defer { if id == requestID { loading = false } }
         do {
             if areas.isEmpty {
-                let response = try await session.campus("areas", params: ["floor": floor], interactive: true)
+                let response = try await session.library.run(
+                    session, kind: "areas", params: ["floor": floor], interactive: true)
                 guard id == requestID, session.sessionID == login, !Task.isCancelled else { return }
                 guard let rows = response["data"] as? [[String: Any]] else { throw CocoaError(.coderReadCorrupt) }
                 areas = try JSONDecoder().decode(
                     [LibraryArea].self, from: JSONSerialization.data(withJSONObject: rows))
-                area = areas.first?.id ?? ""
+                if !areas.contains(where: { $0.id == area }) { area = areas.first?.id ?? "" }
             }
             guard !area.isEmpty else { return }
-            let response = try await session.campus(
-                "seats", params: ["floor": floor, "area": area], interactive: true)
+            let response = try await session.library.run(
+                session, kind: "seats", params: ["floor": floor, "area": area], interactive: true)
             guard id == requestID, session.sessionID == login, !Task.isCancelled else { return }
             guard let rows = response["data"] as? [String] else { throw CocoaError(.coderReadCorrupt) }
             seats = rows.sorted()
         } catch {
             guard id == requestID, !Task.isCancelled else { return }
-            problem = LibraryReview.reason(error)
+            problem = error is SessionError ? LibraryReview.reason(error) : Fault.seats.report()
         }
     }
 
-    @MainActor private func perform(_ action: LibraryAction) {
+    @MainActor private func perform(_ action: LibraryAction, arrived: Bool = false) {
         guard !booking, session.sessionID == login else { return }
+        revision += 1
         booking = true
         operation = Task { @MainActor in
             defer { booking = false }
             guard session.sessionID == login, !Task.isCancelled else { return }
-            let result: LibraryReview
             do {
-                let response = try await session.campus(
-                    "libraryBooking", params: action.params,
-                    interactive: !action.writes)
-                result = LibraryReview.parse(response["data"] as? [String: Any] ?? [:], for: action)
+                let (result, data) = try await session.library.perform(
+                    action, session: session, arrived: arrived && automatic)
+                guard session.sessionID == login, !Task.isCancelled else { return }
+                if action == .current || action.writes { setTicket(data) }
+                review = result
             } catch {
-                result = LibraryReview(title: "图书馆", message: LibraryReview.reason(error, writing: action.writes))
+                guard session.sessionID == login, !Task.isCancelled else { return }
+                if action.writes { setTicket(nil) }
+                let controlsUnknown = (error as? SessionError)?.fault == .controls
+                review = LibraryReview(
+                    title: "图书馆", message: LibraryReview.reason(error, writing: action.writes),
+                    next: action.writes || controlsUnknown ? .current : nil, button: "查询我的预约")
             }
-            guard session.sessionID == login, !Task.isCancelled else { return }
-            if action.writes { refresh() }
-            review = result
+            if action.writes {
+                changing = false
+                refresh()
+            }
         }
+    }
+}
+
+private struct BookingDialog: View {
+    let entry: LibraryReview
+    let automatic, scanned, scanAvailable: Bool
+    let close: () -> Void
+    let action: (LibraryAction, Bool) -> Void
+    let option: (String) -> Void
+    @State private var arrived = false
+
+    private var booking: Bool {
+        if case .confirm(_, "book") = entry.next { return true }
+        return false
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.26).ignoresSafeArea().onTapGesture(perform: close)
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView { card }
+            }
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
+            .overlay(RoundedRectangle(cornerRadius: 26).stroke(.white, lineWidth: 1))
+            .frame(maxWidth: 320).padding(Spacing.page)
+        }.accessibilityAddTraits(.isModal)
+    }
+    private var card: some View {
+        VStack(alignment: .leading, spacing: Spacing.related) {
+            Text(booking && scanned ? "扫码确认" : entry.title).font(.title3.bold())
+            Text(entry.message).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16)).padding(.top, Spacing.caption)
+            if booking && automatic {
+                Toggle("我已到馆，预约后自动签到", isOn: $arrived).font(.subheadline)
+            }
+            if scanAvailable { Button("扫码选座") { option("scan") } }
+            ForEach(entry.offered, id: \.self) { value in
+                Button(LibraryAction.labels[value] ?? value) { option(value) }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    .padding(.top, value == "cancel" ? Spacing.related : 0)
+            }
+            HStack {
+                Button("返回", action: close).frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.white.opacity(0.7), in: Capsule())
+                if let next = entry.next {
+                    Button {
+                        action(next, booking && automatic && arrived)
+                    } label: {
+                        Text(booking && automatic && arrived ? "预约并签到" : entry.button)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                    }.foregroundStyle(.white).buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                }
+            }.padding(.top, Spacing.related)
+        }.padding(Spacing.action)
     }
 }
