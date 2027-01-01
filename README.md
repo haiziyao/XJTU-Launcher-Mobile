@@ -57,14 +57,9 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 空闲教室的地图为可选的本地资源。Android 构建和 iOS 的 `prepare-map.py` 会检查同级 `XJTU-Launcher-Private/target/room-assets/room-plugin/index.html`，也可将环境变量 `LAUNCHER_ROOM_PLUGIN` 指向含 `index.html` 的可信目录。资源缺失时仍可用原生列表查询教室。两端均通过已登录的校园会话读取教务排课，无法获取实时在场人数。
 
-构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.3.0`。公开仓库和普通 CI 均不含图书馆和空闲教室地图。授权的本地打包与受保护的发布任务从团队私有仓库单独取得核验过的资源包。移动端使用同级 Olympus 的 Login Core 源码，包含图书馆 L06、校园卡扫码消费、跨学期校历和社区目录超时修复。全新检出 Olympus 提交 `1e466541bf452833587a37e8be8381ff109df4ad` 后，在移动端仓库运行以下命令。已有本地修改的工作区先检查差异，只应用尚未包含的补丁。
+公开构建只需克隆本仓库。Cargo 从 crates.io 解析 Login Core、Charon Core 和 Charon Transport，分别按 [Android](rust/Cargo.lock) 和 [iOS](ios/rust/Cargo.lock) 的锁文件构建。首次构建需要联网，无需检出 Olympus 或手工打补丁。版本和核对命令见[开发者手册第 2 节](dev-tools/README.md#2-新电脑和首次开发)。
 
-```sh
-git -C ../xjtu-olympus apply "$PWD/rust/login-core-l06.patch"
-git -C ../xjtu-olympus apply "$PWD/rust/login-core-wallet.patch"
-git -C ../xjtu-olympus apply "$PWD/rust/login-core-calendar.patch"
-git -C ../xjtu-olympus apply "$PWD/rust/charon-transport/openlife-catalog.patch"
-```
+公开仓库和普通 CI 均不含图书馆和空闲教室地图。授权的本地打包与受保护的发布任务从团队私有仓库单独取得核验过的资源包。
 
 直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
 

@@ -58,9 +58,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
-    defaults:
-      run:
-        working-directory: mobile
     env:
       ANDROID_CODE: ${{ needs.authorize.outputs.android }}
       IOS_CODE: ${{ needs.authorize.outputs.ios }}
@@ -72,7 +69,6 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          path: mobile
           fetch-depth: 0
           persist-credentials: false
       - name: Check current main again after environment approval
@@ -96,7 +92,6 @@ jobs:
           SITE_KEY: ${{ secrets.SITE_KEY }}
           SITE_KNOWN_HOSTS: ${{ secrets.SITE_KNOWN_HOSTS }}
         run: ./dev-tools/site.sh lookup
-      - uses: ./mobile/.github/actions/olympus
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         if: env.ANDROID_CODE != ''
         with:
@@ -106,7 +101,7 @@ jobs:
         run: python3 dev-tools/maps.py "$LAUNCHER_MAP_APK" "$MAPS"
       - name: Build APK with release resources and no test flags
         if: env.ANDROID_CODE != '' && steps.prior.outputs.resume != 'true'
-        working-directory: mobile/android
+        working-directory: android
         run: |
           test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip"
           rustup target add aarch64-linux-android
@@ -143,7 +138,7 @@ jobs:
         run: python3 dev-tools/package.py verify
       - name: Check Android client upgrade path
         if: env.ANDROID_CODE != ''
-        working-directory: mobile/android
+        working-directory: android
         env:
           VERIFY_PREVIEW: '1'
         run: |

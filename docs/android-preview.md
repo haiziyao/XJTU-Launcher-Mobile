@@ -117,7 +117,7 @@ Preview 25 修复了日期标记，但任务卡首次绘制时会立刻关闭。
 
 ## 构建
 
-macOS 或 Linux 上使用 JDK 23、Android SDK 35、Build Tools 35.0.0、NDK r27d、Rust 及 Python 3。设置 ANDROID_HOME 和 ANDROID_NDK_HOME，默认使用 ~/Library/Android/sdk 及其中的 ndk-bundle。Rust 需要 aarch64-linux-android 目标。将 xjtu-olympus 工作区放在本仓库同级，包含 charon/core、charon/transport、proto 和工作区 Cargo.toml。当前本地构建使用 Olympus `1e466541bf452833587a37e8be8381ff109df4ad` 的 Login Core 0.3.0 源码。全新检出时按 [README](../README.md) 按顺序应用 `rust/login-core-l06.patch`、`rust/login-core-wallet.patch`、`rust/login-core-calendar.patch` 和 `rust/charon-transport/openlife-catalog.patch`。Android 和 iOS 工程均通过 Cargo 补丁共用修复后的源码。两项 Charon 依赖尚未独立发布，当前使用同一套源码以共享 AccountContext。
+macOS 或 Linux 上使用 JDK 23、Android SDK 35、Build Tools 35.0.0、NDK r27d、Rust 及 Python 3。设置 ANDROID_HOME 和 ANDROID_NDK_HOME，默认使用 ~/Library/Android/sdk 及其中的 ndk-bundle。Rust 需要 aarch64-linux-android 目标。Cargo 依据 [rust/Cargo.lock](../rust/Cargo.lock) 从 crates.io 获取 Login Core 和两个 Charon 库。首次联网准备方法见[开发者手册](../dev-tools/README.md#2-新电脑和首次开发)。
 
 ~~~sh
 cd rust

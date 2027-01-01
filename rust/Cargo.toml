@@ -11,7 +11,7 @@ regex = "1"
 url = "2"
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
-xjtu-login-core = { version = "=0.3.0", features = ["service"] }
+xjtu-login-core = { version = "=0.3.1", features = ["service"] }
 
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
 base64 = "0.22"
@@ -25,12 +25,13 @@ crate-type = ["cdylib", "rlib"]
 [dependencies.charon-core]
 optional = true
 package = "xjtu-charon-core"
-path = "../../xjtu-olympus/charon/core"
+version = "=0.1.0"
 features = ["atlas"]
 
 [dependencies.charon-transport]
 optional = true
-path = "charon-transport"
+package = "xjtu-charon-transport"
+version = "=0.1.0"
 
 [dependencies.axum]
 optional = true
@@ -41,6 +42,3 @@ default = ["android-bridge"]
 android-bridge = ["dep:jni", "live-services"]
 live-services = ["dep:reqwest", "dep:charon-core", "dep:charon-transport", "dep:axum"]
 offline-demo = []
-
-[patch.crates-io]
-xjtu-login-core = { path = "../../xjtu-olympus/xjtu-login-core" }

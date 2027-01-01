@@ -8,6 +8,14 @@
 
 新增功能请遵循[错误提示、错误码与授权上报约定](error-reporting.md)。
 
+## 当前 Rust 依赖与旧版本复现
+
+三个注册表包来自同一份 [Olympus 源码](https://github.com/haiziyao/xjtu-olympus/commit/92965d069d74348a630bae68ddaacc551bea3f86)。[Login Core 0.3.1](https://crates.io/crates/xjtu-login-core/0.3.1) 保留 0.3.0 接口并合入三项补丁。[Charon Core 0.1.0](https://crates.io/crates/xjtu-charon-core/0.1.0) 不再依赖工作区 proto。[Charon Transport 0.1.0](https://crates.io/crates/xjtu-charon-transport/0.1.0) 包含 OpenLife 目录超时处理。
+
+按[开发者手册第 2 节](../dev-tools/README.md#2-新电脑和首次开发)核对两端依赖。Login Core 负责认证和校园服务，Charon Core 负责目录与选路，Charon Transport 负责请求转发。公开构建通过 crates.io 解析这三个库。升级时核对图书馆 L06、校园卡扫码消费、跨学期校历及 OpenLife 目录超时的行为。
+
+历史记录中的相邻 Olympus 检出、版本号、临时 Cargo 清单和手工补丁仅用于复现旧版本。复现时使用对应提交的 README 和构建脚本，避免将旧补丁应用到当前工作区。
+
 ## 2026 年 12 月 30 日移动端评审（Android 43 与 iOS 10 已发布）
 
 参见[移动端逐页评审与交互约定](mobile-service-review.md)。从「校园」搜「课程查询」可以进入「我的课程」或「选课」。直达作业、资料、赛事、场馆等服务时优先选择已有记录。共享入口映射在 `rust/src/campus/presentation.rs` 的 `origin`。新增操作时同时检查分类、搜索和详情直达，避免又出现填写内部编号的首屏。
@@ -38,7 +46,7 @@
 
 社区以 `~/Developer/Task_List/XJTU-Launcher-Mobile/review-07/Launcher.html` 为准。底栏中央的社区入口略放大，默认打开 Welcome，聊天室由 Chat 提供，文章由 OpenLife 提供。首版计划通过内嵌的 xjtu-charon-core 访问三站，用 WebView 展示现有网页，站点继续维护页面和交互。暂缓原生重写和移动端专项适配。评审稿从 Olympus 网页源码生成离线快照，使用合成数据，未验证真机访问、登录态或消息收发。
 
-新会话从本仓库打开。相邻目录按以下方式只读核对，远端代码可能不含本地改动。
+新会话从本仓库打开。仅在需要追溯上游改动时按以下方式只读核对相邻目录，远端代码可能不含本地改动。
 
 ~~~sh
 git status --short --branch
@@ -153,7 +161,7 @@ GitHub Actions 默认使用 Olympus `df7fbefd5f0089349499529504d7b498310eb864`�
 
 对应 [Mobile #1](https://github.com/haiziyao/XJTU-Launcher-Mobile/issues/1)。Android 和 Apple 使用 crates.io 的 `xjtu-login-core =0.3.0`，包内 VCS 为 `1e466541bf452833587a37e8be8381ff109df4ad`。本次构建无需 Preview 21 的 Core 补丁，私有地图仍单独提供。
 
-- [Olympus #1](https://github.com/haiziyao/xjtu-olympus/issues/1) 尚待合入。CI 固定的 `df7fbef` 和本地 `1e46654` 使用相同的 Charon 源码，但工作区仍依赖 0.2.0。临时使用 [Mobile 的 transport 清单](../rust/charon-transport/Cargo.toml) 编译相邻仓库原始源码。Olympus 升级后同步更新 CI 版本，将 rust/Cargo.toml 的路径改回 `../../xjtu-olympus/charon/transport`，删除临时清单。在 rust 和 ios/rust 分别运行 `cargo tree --locked -d` 及 `cargo tree --locked -i xjtu-login-core`，确认只有同一份注册表依赖。
+- [Olympus #1](https://github.com/haiziyao/xjtu-olympus/issues/1) 尚待合入。CI 固定的 `df7fbef` 和本地 `1e46654` 使用相同的 Charon 源码，但工作区仍依赖 0.2.0。当时临时使用 `rust/charon-transport/Cargo.toml` 编译相邻仓库原始源码。Olympus 升级后同步更新 CI 版本，将 rust/Cargo.toml 的路径改回 `../../xjtu-olympus/charon/transport`，删除临时清单。在 rust 和 ios/rust 分别运行 `cargo tree --locked -d` 及 `cargo tree --locked -i xjtu-login-core`，确认只有同一份注册表依赖。
 - 课表保留学校返回的学期边界，包括空周。研究生成绩走 GMIS，显式 WebVPN 返回 UnsupportedRoute，研究生考试返回 Unsupported。校园卡使用 finance，空教室使用 academic，保留校区和教学楼选项查询。公告使用 PublicServices 匿名读取。
 - 每个登录会话保留一个预约台。预约、换座等操作先预览再明确确认，由 Core 单次提交并回读。结果未知时先查「我的预约」，禁止自动重放确认。
 - 离线回归覆盖模拟换网、会话隔离、匿名请求头与预约确认。实际校园网切换、研究生账号和真实写入尚未验证。

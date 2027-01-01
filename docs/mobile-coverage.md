@@ -7,7 +7,7 @@
 - 入口在 [CampusScreen.kt](../android/app/src/main/java/cn/xjtu/launcher/feature/campus/CampusScreen.kt)。[查询适配](../rust/src/campus/tools.rs)沿用当前会话和访问线路。[缓存](../android/app/src/main/java/cn/xjtu/launcher/data/CampusTools.kt)随会话释放，最多保存 20 组结果。空座 30 秒、教室及校园卡 60 秒、公告及选项 5 分钟。校园卡需主动进入才查询。
 - 校园卡使用 Login Core 的组合钱包查询。按北京时间本月第一日至今天统计，金额以分传输。余额或流水缺失时保留可用部分并提示。
 - 教室的校区与楼宇代码、图书馆楼层到分区的映射需补查学校目录。使用同一账号的 Requester 访问固定地址，不接收任意 URL。教室查询沿用本科教务接口，不自动切换教务角色。图书馆使用独立 OAuth 会话，只读查询遇到认证跳转时尝试恢复一次。
-- 图书馆即时预约由相邻工作区的 xjtu-login-core/src/service/library 提供，通过 [Mobile 会话](../rust/src/session.rs) 调用，使用当前账号的固定线路。查询分区和原始空座号后，再核对我的预约。只有学校明确没有当前记录才允许申请。取消需当前卡片提供对应操作。确认草稿仅当前会话有效，60 秒到期，使用一次即失效。提交前重新读取状态，写操作不重放，提交后以我的预约回查。无法确认结果时先查记录。未支持换座或未来时段。
+- 图书馆即时预约由 `xjtu-login-core` 的图书馆服务提供，通过 [Mobile 会话](../rust/src/session.rs) 调用，使用当前账号的固定线路。查询分区和原始空座号后，再核对我的预约。只有学校明确没有当前记录才允许申请。取消需当前卡片提供对应操作。确认草稿仅当前会话有效，60 秒到期，使用一次即失效。提交前重新读取状态，写操作不重放，提交后以我的预约回查。无法确认结果时先查记录。未支持换座或未来时段。
 - [Android 座位入口](../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryBooking.kt)默认使用列表。可选本地插件仅接收空座号并请求原生预览，不能提交或取消。Preview 11 在 Android 模拟器通过 WebVPN 首次进入即可查询兴庆校区分区与空座，2D 和 3D 可显示推荐座位。点“预约此座位”时查询当前记录返回 LibraryUnknown，未进入确认页，未提交预约或取消。待核对 /my/ 返回的页面结构，不能据此认定夜间关闭。
 - 公告按教务处、学生处、研究生院、网信中心分别查询。只打开对应学校域名的 HTTPS 链接。
 - 考勤、校历、全校课程未收录于第五版。新增独立稿在 `~/Developer/Task_List/XJTU-Launcher-Mobile/review-09-campus/`。考勤需要刷卡流水及课程记录，校历需核实学校图片或网页格式，全校课程需教务开课查询。Login Core 的个人课表和思源课程列表均不能直接代替全校开课目录。

@@ -1,6 +1,7 @@
 """Refresh both offline license indexes using the release graph and locked native targets."""
 from pathlib import Path
 from collections import defaultdict
+import json
 import os
 import subprocess
 import tempfile
@@ -48,18 +49,26 @@ def android_components():
             yield name, maven_licenses(name)
 
 
-def native_components(manifest, target):
+def native_components(manifest, target, notices):
+    args = ["--manifest-path", ROOT / manifest, "--locked", "--offline"]
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", *args, "--format-version", "1", "--filter-platform", target]))
+    license_files = {
+        f"{p['name']} v{p['version']}": Path(p["manifest_path"]).parent / p["license_file"]
+        for p in metadata["packages"] if p["license_file"]
+    }
     graph = subprocess.check_output(
-        ["cargo", "tree", "--manifest-path", ROOT / manifest, "--locked", "--offline", "--target", target,
+        ["cargo", "tree", *args, "--target", target,
          "--edges", "normal,no-proc-macro", "--prefix", "none", "--no-dedupe", "--format", "{p}|{l}"], text=True)
     for line in sorted(set(graph.splitlines())):
         package, license_name = line.split("|", 1)
-        name, _, path = package.partition(" (")
-        if name.split()[0] in {"xjtu-launcher-mobile", "launcher_apple", "charon-transport"}:
+        name = package.partition(" (")[0]
+        if name.split()[0] in {"xjtu-launcher-mobile", "launcher_apple"}:
             continue
         if not license_name:
-            file = Path(path.removesuffix(")")) / "LICENSE"
-            license_name = next(t.split(":", 1)[1].strip() for t in file.read_text().splitlines()
+            text = license_files[name].read_text().strip()
+            notices.add(text)
+            license_name = next(t.split(":", 1)[1].strip() for t in text.splitlines()
                                 if t.startswith("SPDX-License-Identifier:"))
         yield name, license_name
 
@@ -82,9 +91,9 @@ def write(title, path, manifest, target, android=False):
     sections = ["XJTU Launcher · " + title + "\n随附组件的版本与许可声明。部分组件允许从多种许可中选择。"]
     if android:
         sections.append(section("Android 运行时依赖", android_components()))
-    sections.append(section("Rust 原生依赖", native_components(manifest, target)))
-    license_text = (ROOT.parent / "xjtu-olympus/xjtu-login-core/LICENSE").read_text().strip()
-    sections.append(license_text)
+    notices = set()
+    sections.append(section("Rust 原生依赖", native_components(manifest, target, notices)))
+    sections.extend(sorted(notices))
     (ROOT / path).write_text("\n\n".join(sections) + "\n")
 
 

@@ -84,7 +84,7 @@ Swift 离线检查与 3 项清单生成测试通过。iPhone 17 模拟器通过 
 
 ## 离线验证
 
-在仓库根目录运行 `./ios/check.sh`。需要 macOS、Swift 6、Rust 及相邻 Olympus 的 charon/core、charon/transport 和 proto（`df7fbef`）；Login Core 固定为 0.3.0，两个 Cargo 清单都通过 `[patch.crates-io]` 引用同级 Olympus 工作区。全新检出后先按 [README](../README.md) 核对 L06 和校园卡补丁。首次构建由 Cargo 下载锁定的依赖，之后可用 `CARGO_NET_OFFLINE=true ./ios/check.sh`。生成的 Swift、头文件和测试程序放在 ios/build，Rust 单独使用 ios/target，避免覆盖 Android 宿主测试的 JNI 动态库。
+在仓库根目录运行 `./ios/check.sh`。需要 macOS、Swift 6 和 Rust。Apple 端通过仓库内的共享 Rust 模块接入 Login Core 和两个 Charon 库，依赖来源见 [ios/rust/Cargo.lock](../ios/rust/Cargo.lock)。首次构建由 Cargo 下载锁定的依赖，之后可用 `CARGO_NET_OFFLINE=true ./ios/check.sh`。生成的 Swift、头文件和测试程序放在 ios/build，Rust 单独使用 ios/target，避免覆盖 Android 宿主测试的 JNI 动态库。
 
 - Apple 的独立 Cargo 清单关闭默认 android-bridge，启用 offline-demo 和 live-services。JNI 和 Swift 读取 rust/src/demo.rs，按 Unix 纪元以来的天数传入周一。第 1 周从 2026-09-07 开始，共 20 周。合成课程经过共享 normalize 过滤和排序。Android 正式登录查询保持原路径。
 - UniFFI 0.33 生成 Swift 接口，宿主测试静态链接。每次查询独立持有 WeekRequest。Swift 取消时通知 Rust，测试在 5 秒模拟延迟期间取消，要求 2 秒内退出、活动计数归零并能重新查询。真实网络取消和账号隔离仍需另验。

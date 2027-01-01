@@ -116,24 +116,21 @@ git switch -c feat/course-filter</code></pre>
 <p>构建过程中 <code>main</code> 指向待上线的合并提交。线上版本以两端清单和最近一次成功的 GitHub 预发布记录为准。发布失败时先冻结下一轮，按第 7 节恢复。</p>
 </blockquote>
 <h2 id="s2">2. 新电脑和首次开发</h2>
-<p>每位成员使用自己的 GitHub 账号、SSH 密钥和仓库级提交身份。只做公开开发无需团队私库、生产签名、服务器或校园账号。示例从两个仓库的父目录开始。</p>
+<p>每位成员使用自己的 GitHub 账号、SSH 密钥和仓库级提交身份。只做公开开发无需团队私库、生产签名、服务器或校园账号。公开构建只需克隆移动端仓库。</p>
 <div class="codehilite" data-lang="BASH"><pre><code>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:haiziyao/XJTU-Launcher-Mobile.git
-git<span class="w"> </span>clone<span class="w"> </span>git@github.com:haiziyao/xjtu-olympus.git
 <span class="nb">cd</span><span class="w"> </span>XJTU-Launcher-Mobile
 git<span class="w"> </span>config<span class="w"> </span>--local<span class="w"> </span>user.name<span class="w"> </span><span class="s2">"你的 GitHub 用户名"</span>
 git<span class="w"> </span>config<span class="w"> </span>--local<span class="w"> </span>user.email<span class="w"> </span><span class="s2">"你本人验证过的邮箱"</span>
 git<span class="w"> </span>switch<span class="w"> </span>dev
 git<span class="w"> </span>status<span class="w"> </span>-sb
-git<span class="w"> </span>-C<span class="w"> </span>../xjtu-olympus<span class="w"> </span>status<span class="w"> </span>-sb
 </code></pre></div>
-<p>以下只用于全新、干净的 Olympus 检出。已有开发内容时保留原目录，另建一对同级工作副本。不能在已打过补丁的工作区重复执行。</p>
-<div class="codehilite" data-lang="BASH"><pre><code>git<span class="w"> </span>-C<span class="w"> </span>../xjtu-olympus<span class="w"> </span>switch<span class="w"> </span>--detach<span class="w"> </span>1e466541bf452833587a37e8be8381ff109df4ad
-git<span class="w"> </span>-C<span class="w"> </span>../xjtu-olympus<span class="w"> </span>apply<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/rust/login-core-l06.patch"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/rust/login-core-wallet.patch"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/rust/login-core-calendar.patch"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/rust/charon-transport/openlife-catalog.patch"</span>
+<p>移动端通过 crates.io 使用 <code>xjtu-login-core 0.3.1</code>、<code>xjtu-charon-core 0.1.0</code> 和 <code>xjtu-charon-transport 0.1.0</code>。首次构建前可在仓库根目录核对两端依赖。每个依赖树中，移动端和 Transport 应共用同一份 Login Core。三个库的来源应为注册表，不能指向相邻工作区。</p>
+<div class="codehilite" data-lang="BASH"><pre><code>for manifest in rust/Cargo.toml ios/rust/Cargo.toml; do
+  cargo tree --locked --manifest-path "$manifest" -i xjtu-login-core
+  cargo tree --locked --manifest-path "$manifest" -i xjtu-charon-core
+done
 </code></pre></div>
+<p>升级共享库时同时更新两份 Cargo.lock，检查版本、来源和校验和，再分别运行 Rust 与 iOS 测试。原有 Olympus 工作区可保留，移动端不再读取其中的未提交修改。</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -252,7 +249,7 @@ PR 链接 / 已测 dev 完整 SHA
 </tr>
 <tr>
 <td>构建</td>
-<td>固定 Olympus，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台</td>
+<td>按 Cargo.lock 解析 Rust 依赖，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台</td>
 <td>缺少资源、摘要不符或构建失败</td>
 </tr>
 <tr>

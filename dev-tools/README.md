@@ -52,29 +52,27 @@ Android versionCode 和 iOS CFBundleVersion 分开递增，允许跳过废弃的
 
 ## 2. 新电脑和首次开发
 
-每位成员使用自己的 GitHub 账号、SSH 密钥和仓库级提交身份。只做公开开发无需团队私库、生产签名、服务器或校园账号。示例从两个仓库的父目录开始。
+每位成员使用自己的 GitHub 账号、SSH 密钥和仓库级提交身份。只做公开开发无需团队私库、生产签名、服务器或校园账号。公开构建只需克隆移动端仓库。
 
 ```bash
 git clone git@github.com:haiziyao/XJTU-Launcher-Mobile.git
-git clone git@github.com:haiziyao/xjtu-olympus.git
 cd XJTU-Launcher-Mobile
 git config --local user.name "你的 GitHub 用户名"
 git config --local user.email "你本人验证过的邮箱"
 git switch dev
 git status -sb
-git -C ../xjtu-olympus status -sb
 ```
 
-以下只用于全新、干净的 Olympus 检出。已有开发内容时保留原目录，另建一对同级工作副本。不能在已打过补丁的工作区重复执行。
+移动端通过 crates.io 使用 `xjtu-login-core 0.3.1`、`xjtu-charon-core 0.1.0` 和 `xjtu-charon-transport 0.1.0`。首次构建前可在仓库根目录核对两端依赖。每个依赖树中，移动端和 Transport 应共用同一份 Login Core。三个库的来源应为注册表，不能指向相邻工作区。
 
 ```bash
-git -C ../xjtu-olympus switch --detach 1e466541bf452833587a37e8be8381ff109df4ad
-git -C ../xjtu-olympus apply \
-  "$PWD/rust/login-core-l06.patch" \
-  "$PWD/rust/login-core-wallet.patch" \
-  "$PWD/rust/login-core-calendar.patch" \
-  "$PWD/rust/charon-transport/openlife-catalog.patch"
+for manifest in rust/Cargo.toml ios/rust/Cargo.toml; do
+  cargo tree --locked --manifest-path "$manifest" -i xjtu-login-core
+  cargo tree --locked --manifest-path "$manifest" -i xjtu-charon-core
+done
 ```
+
+升级共享库时同时更新两份 Cargo.lock，检查版本、来源和校验和，再分别运行 Rust 与 iOS 测试。原有 Olympus 工作区可保留，移动端不再读取其中的未提交修改。
 
 | 目标 | 所需工具 | 首次验证 |
 | --- | --- | --- |
@@ -203,7 +201,7 @@ PR 链接 / 已测 dev 完整 SHA
 | 阶段 | 自动动作 | 停止条件 |
 | --- | --- | --- |
 | 验证 | 校验 Owner 合并或批准、本仓 dev、两个父提交、关联 PR、当前 main、版本差异 | 直接 push、其他来源、过期提交、降号或未启用 |
-| 构建 | 固定 Olympus，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台 | 缺少资源、摘要不符或构建失败 |
+| 构建 | 按 Cargo.lock 解析 Rust 依赖，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台 | 缺少资源、摘要不符或构建失败 |
 | 验包 | Android 沿用 Preview 证书，iOS 为未签名 ARM64。按最终文件生成清单，逐文件核对两份地图 | 签名、包名、版本、资源或应用源不一致 |
 | 分发 | 先保存按提交归档的候选，再写版本文件和 OSS，完整回读源站与镜像 | 同名异包、错误跳转、字节数或 SHA-256 不符 |
 | 切换 | 锁定并复核旧清单，逐文件原子替换下载页、应用源与清单 | 旧版本已变或写入失败。捕获到写入异常时恢复已切换的文件 |

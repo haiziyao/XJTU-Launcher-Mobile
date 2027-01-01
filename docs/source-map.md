@@ -1,5 +1,7 @@
 # 源码导读
 
+移动端通过 [Rust 清单](../rust/Cargo.toml) 引用 crates.io 上的 Login Core 和 Charon。下方桌面端、Olympus 路径仅用于查阅上游源码，公开构建无需克隆这些仓库。
+
 以下路径相对各自仓库根目录。核对时桌面端 HEAD 为 adf8e76，Olympus HEAD 为 61164b1。两边均有本地改动，尤其是 Charon 移动端目录尚未被 Git 跟踪。仅检出这两个提交无法还原本机全部参考代码。
 
 ## 移动端
