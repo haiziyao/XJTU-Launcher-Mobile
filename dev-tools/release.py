@@ -89,6 +89,33 @@ def branch(p, changed):
     return f"{prefix}{p['version']}-preview.{num}{extra}"
 
 
+# Only these repository maintenance files can enter main without a new build.
+# Never include release.json, platform code, signing inputs or resource hashes.
+TOOLING = {
+    '.github/workflows/mobile-ci.yml', '.github/workflows/mobile-release.yml',
+    'dev-tools/commits.py', 'dev-tools/install-hooks.sh', 'dev-tools/test_commits.py',
+    'dev-tools/release.py', 'dev-tools/test_release.py',
+}
+
+
+def is_doc(path):
+    return (path in {'AGENTS.md', '.github/pull_request_template.md'}
+            or path.split('/')[-1] in {'README.md', 'README.html'}
+            or (path.startswith('docs/') and path.endswith(('.md', '.html'))))
+
+
+def scope(base, tip='HEAD'):
+    # Inspect deletions too, including renames from application code into docs.
+    paths = subprocess.check_output(
+        ['git', 'diff', '--no-renames', '--name-only', '-z', base, tip, '--'], cwd=ROOT
+    ).decode(errors='replace').rstrip('\0').split('\0')
+    if all(is_doc(p) for p in paths):
+        return 'docs'
+    if all(is_doc(p) or p in TOOLING for p in paths):
+        return 'maintenance'
+    return 'app'
+
+
 def check_route(base, head, same_repo):
     if base == 'main':
         require(same_repo and head == 'dev', 'Only the upstream dev branch can enter main')
@@ -122,6 +149,10 @@ def authorize():
     require(api('git/ref/heads/main')['object']['sha'] == sha == git('rev-parse', 'HEAD'),
             'Stale release. Review the current main commit')
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    if (os.environ['GITHUB_ACTOR'] == OWNER and not event['forced']
+            and scope(event['before'], sha) != 'app'):
+        # plan() checks the same diff and only permits a non-publishing result.
+        return event['before']
     parents = git('show', '-s', '--format=%P', sha).split()
     require(not event['forced'] and len(parents) == 2 and parents[0] == event['before'],
             'Expected one non-forced merge')
@@ -156,6 +187,8 @@ def plan(base, head, same_repo, previous):
         changed, expected = [], 'setup/mobile-release'
     else:
         old = read_plan(git('show', revision + ':' + FILE))
+        if old == p and scope(revision) != 'app':
+            return {'publish': 'false'}
         changed = changes(old, p)
         expected = branch(p, changed)
     return {'publish': str(bool(changed)).lower(), 'branch': expected,
@@ -192,9 +225,13 @@ if __name__ == '__main__':
     sub.add_parser('sync')
     sub.add_parser('check')
     sub.add_parser('merged')
+    sub.add_parser('scope')
     args = parser.parse_args()
     try:
-        if args.action == 'sync':
+        if args.action == 'scope':
+            base = os.environ['BASE']
+            print(scope(base if base.strip('0') else 'origin/dev'))
+        elif args.action == 'sync':
             sync(current())
         elif args.action == 'start':
             start(args)

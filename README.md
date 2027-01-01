@@ -4,6 +4,14 @@
 
 交大 Launcher 让西安交通大学同学在手机上查看课表、查询校园服务、参与 OpenLife 社区。移动端与桌面端共用品牌，独立构建和发版。
 
+## 参与开发
+
+当前开发分支为 `dev-0.1.0-preview.44`。加入本轮开发请先读 [开发者手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)），按第 1 节拉分支，第 4 节安装提交检查。下方下载区展示已发布版本。
+
+每条普通提交和 PR 标题都要写明 **[开发版本] 类型(可选范围): 具体改动**。例如 `[0.1.0-preview.44] fix(android): 修复切换周次后课表未刷新`。新增用 `feat`，修复用 `fix`，文档用 `docs`，完整列表见手册。
+
+功能分支优先合入当期版本分支，再集成到 `dev`。有写权限的成员也可以直推 `dev`。Owner 可快进直推纯文档和指定维护文件到 `main`，同步 `dev`，无需发布新包。应用发版须在集成复测并取得负责人同意后，才从同仓 `dev` 提 PR 到 `main`。Owner 可直接合并，其他成员须获得 Owner 对最新提交的批准。
+
 ## 下载与使用
 
 - **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 43 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk) · [更新与安装说明](docs/android-updates.md)
@@ -39,10 +47,6 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 **预排只保存在本机。** 日历按每门课的第一志愿检查上课时间冲突。正式选退课仍需在学校系统操作。详见[选课使用说明与数据范围](docs/course-selection.md)。
 
-## 参与开发
-
-先读[开发者工具与发版手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)）。协作者可创建 `dev-0.2.1` 等版本分支、向版本分支提 PR，或直接推送 `dev`。发版前更新 `dev-tools/release.json` 并运行 `python3 dev-tools/release.py sync`。从 `dev` 提 PR 到 `main`，由 Owner 直接合并，或由协作者在 Owner 批准后合并。
-
 ## 源码与构建
 
 | 目录 | 内容 | 开发入口 |
@@ -71,7 +75,7 @@ git -C ../xjtu-olympus apply "$PWD/rust/charon-transport/openlife-catalog.patch"
 | 想了解什么 | 从哪里开始 |
 | --- | --- |
 | 应用图标 | [iOS 原图（1024 × 1024）](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png) · [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) / [背景](android/app/src/main/res/drawable/launcher_paper.xml)） |
-| 本轮修复与后续排期 | [25 条反馈逐项核查](docs/preview-29-feedback-plan.md) · [阅读版](docs/preview-29-feedback-plan.html) |
+| 历史反馈与排期（Preview 29） | [25 条反馈逐项核查](docs/preview-29-feedback-plan.md) · [阅读版](docs/preview-29-feedback-plan.html) |
 | 新会话接手、已定事项与下一步 | [开发交接](docs/handoff.md) |
 | 原生客户端、Rust 核心与校园服务如何协作 | [架构与接口边界](docs/architecture.md) |
 | 评审稿与真实功能对应情况 | [56 个页面与状态核对](docs/mobile-coverage.md) |

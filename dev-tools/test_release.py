@@ -57,6 +57,41 @@ class Rules(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.check_merge(pr, 'merge', parents)
 
+    def test_scope(self):
+        for paths, expected in [
+            (['README.md', 'docs/说明.html'], 'docs'),
+            (['dev-tools/release.py', 'README.md'], 'maintenance'),
+            (['dev-tools/release.json'], 'app'),
+            (['docs/foo.md', 'rust/src/lib.rs'], 'app'),
+            (['docs/script.py'], 'app'), (['dev-tools/maps.sha256'], 'app'),
+            (['ios/project', 'docs/project.md'], 'app'), ([], 'app'),
+        ]:
+            with patch.object(r.subprocess, 'check_output', return_value=('\0'.join(paths) + '\0').encode()):
+                self.assertEqual(expected, r.scope('base'))
+
+    def test_owner_direct_push(self):
+        env = dict(GITHUB_SHA='tip', GITHUB_REPOSITORY=r.REPO, GITHUB_REF='refs/heads/main',
+                   GITHUB_EVENT_NAME='push', GITHUB_TRIGGERING_ACTOR=r.OWNER,
+                   GITHUB_ACTOR=r.OWNER, GITHUB_EVENT_PATH='event.json')
+        with patch.dict(r.os.environ, env), patch.object(r, 'api', return_value={'object': {'sha': 'tip'}}), \
+                patch.object(r, 'git', return_value='tip'), patch.object(Path, 'read_text', return_value=json.dumps(
+                    {'before': 'base', 'forced': False})):
+            with patch.object(r, 'scope', return_value='docs'):
+                self.assertEqual('base', r.authorize())
+                with patch.dict(r.os.environ, GITHUB_ACTOR='other'), self.assertRaises(ValueError):
+                    r.authorize()
+            with patch.object(r, 'scope', return_value='app'), self.assertRaises(ValueError):
+                r.authorize()
+
+    def test_no_build_for_maintenance_only(self):
+        with patch.object(r, 'current', return_value=self.old), patch.object(r, 'check_project'), \
+                patch.object(r, 'git', side_effect=lambda *a: 'base' if a[0] == 'rev-parse' else json.dumps(self.old)):
+            for kind in ('docs', 'maintenance'):
+                with patch.object(r, 'scope', return_value=kind):
+                    self.assertEqual({'publish': 'false'}, r.plan('main', 'dev', True, 'base'))
+            with patch.object(r, 'scope', return_value='app'), self.assertRaises(ValueError):
+                r.plan('main', 'dev', True, 'base')
+
     def test_first_sync_never_republishes(self):
         with patch.object(r, 'git', return_value=r.INITIAL_MAIN), patch.object(r, 'current', return_value=self.old), \
                 patch.object(r, 'check_project'):

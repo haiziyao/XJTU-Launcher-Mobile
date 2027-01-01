@@ -15,6 +15,8 @@ concurrency:
 jobs:
   policy:
     name: Preview policy
+    outputs:
+      scope: ${{ steps.changes.outputs.scope }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -22,13 +24,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Detect documentation-only changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: echo "scope=$(python3 dev-tools/release.py scope)" >> "$GITHUB_OUTPUT"
+      - name: Check new commit subjects
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 dev-tools/commits.py --range "$BASE" "$TIP"
       - name: Check version, PR route and release tools
         id: policy
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
-          echo '合入 main 前请更新 dev-tools/release.json，运行 `python3 dev-tools/release.py sync` 并提交 README 与版本文件。' >> "$GITHUB_STEP_SUMMARY"
+          echo '应用发版前请更新 dev-tools/release.json，运行 `python3 dev-tools/release.py sync` 并提交 README 与版本文件。' >> "$GITHUB_STEP_SUMMARY"
           python3 dev-tools/release.py check
           python3 -m unittest discover -s dev-tools
           python3 -I ios/Tests/test_preview_manifests.py
@@ -52,6 +64,7 @@ jobs:
   android:
     name: Rust and Android
     needs: policy
+    if: needs.policy.outputs.scope != 'docs'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -82,6 +95,7 @@ jobs:
   apple:
     name: Swift offline
     needs: policy
+    if: needs.policy.outputs.scope != 'docs'
     runs-on: macos-26
     timeout-minutes: 45
     env:

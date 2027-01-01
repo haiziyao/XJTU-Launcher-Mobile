@@ -1,6 +1,6 @@
 # Launcher Mobile 开发者工具与发版手册
 
-开发者从 `dev` 拉版本分支。自测完成，提第一个 PR 到 `dev`。团队在合并后的提交上复测，负责人同意后才提第二个 PR 到 `main`，将链接发到群里。**Owner 可以直接合并发版 PR。其他协作者必须先获得 Owner 对最新提交的 Approve。**
+版本负责人从 dev 建立当期版本分支，成员从该分支拉取代码。自测完成，提第一个 PR 到 `dev`。团队在合并后的提交上复测，负责人同意后才提第二个 PR 到 `main`，将链接发到群里。**Owner 可以直接合并发版 PR。其他协作者必须先获得 Owner 对最新提交的 Approve。**
 
 [版本清单](release.json) · [PR 模板](../.github/pull_request_template.md) · [持续集成](../.github/workflows/mobile-ci.yml) · [发版任务](../.github/workflows/mobile-release.yml) · [交接记录](../docs/handoff.md)
 
@@ -8,6 +8,19 @@
 > 已交付的基线是 Android 43 和 iOS 10。首次对齐走第 6 节，不创建新版、不上传安装包。规则文件存在于仓库不代表 GitHub 已执行这些规则。正式使用前逐项核验。
 
 ## 1. 分支、权限和版本
+
+### 加入当前版本
+
+以远端 dev 的根 README「参与开发」为准。以下命令在仓库根目录执行，示例为首次加入 Preview 44。已有同名本地分支时直接切换，保留未提交的工作。
+
+```bash
+git fetch origin --prune
+git switch --track origin/dev-0.1.0-preview.44
+sh dev-tools/install-hooks.sh
+git switch -c feat/course-filter
+```
+
+向当期版本分支提 PR。版本负责人在下一轮开始时从最新 dev 建分支，并同步根 README 的当前分支行、示例和本手册。开发版本取分支名去掉 dev- 前缀后的部分。开发期保留已发布的包号和链接，确定发布范围后再同步版本清单。
 
 ```mermaid 一个版本经过两次评审
 flowchart TD
@@ -24,13 +37,13 @@ flowchart TD
 
 | 分支 | 来源与去向 | 允许的操作 |
 | --- | --- | --- |
-| `main` | 仅接收同仓 `dev` | 协作者须通过检查并获 Owner 批准，使用 Create a merge commit。Owner 豁免审批 |
+| `main` | 应用发版仅接收同仓 `dev` | 协作者须通过检查并获 Owner 批准，使用 Create a merge commit。Owner 豁免审批 |
 | `dev` | 有写权限可直推或走 PR | 集成和复测。提发版 PR 后冻结，保留长期分支 |
 | `dev-0.1.0-preview.44` | 从 `dev` 拉出，合回 `dev` | 只发 Android 44 |
 | `dev-ios-0.1.0-preview.11` | 同上 | 只发 iOS 11 |
 | `dev-0.1.0-preview.44-ios.11` | 同上 | 同时发 Android 44 和 iOS 11 |
 
-有了 `dev`，Git 无法再创建 `dev/0.1.0-preview.44`，因此版本分支使用短横线。多人可从当期版本分支切出 `feat/名字-功能`、`fix/名字-问题`，通过 PR 合回该版本分支，交给版本负责人统一提集成 PR。协作者也可以直接从 dev 创建 dev-0.2.1，向它提功能 PR，再集成到 dev。开发分支名无需与两个平台的包号绑定。仅在进入 main 时核对实际发版范围。
+有了 `dev`，Git 无法再创建 `dev/0.1.0-preview.44`，因此版本分支使用短横线。多人可从当期版本分支切出 `feat/名字-功能`、`fix/名字-问题`，通过 PR 合回该版本分支，交给版本负责人统一提集成 PR。有写权限的成员也可直接推送 dev。仅在进入 main 时核对实际发版范围。
 
 Android versionCode 和 iOS CFBundleVersion 分开递增，允许跳过废弃的本地候选号。`release.json` 记录两个平台的最终状态。相对 `main` 哪端增加就发哪端，不能降低另一端。当前仅支持 `0.1.0-preview.N`，更改市场版本前需同步评审客户端、更新清单、服务端和兼容性。
 
@@ -87,7 +100,7 @@ python3 ios/prepare-map.py
 
 ## 3. 开版本、开发与自测
 
-已有开发分支可直接编辑 dev-tools/release.json 的包号和 notes，运行 `python3 dev-tools/release.py sync` 并提交变更。该命令同步两端下载链接、版本标题、更新段落和 Xcode 构建号。CI 在开发期给出提醒，发版时阻止过期的 README。只有选择自动创建带包号的分支时才需要下面的 start 命令。
+发版负责人确定发布范围后编辑 dev-tools/release.json 的包号和 notes，运行 `python3 dev-tools/release.py sync` 并提交变更。该命令同步两端下载链接、版本标题、更新段落和 Xcode 构建号。CI 在开发期给出提醒，发版时阻止过期的 README。只有选择自动创建带包号的分支时才需要下面的 start 命令。
 
 > [!ASIDE] 开始条件
 > 等上个版本上线完成，`origin/main` 和 `dev` 的文件树一致即可。两边的合并提交 SHA 可以不同。
@@ -118,7 +131,42 @@ git status -sb
 
 ## 4. 推送、提 PR 和通知群聊
 
-1. 按功能拆小提交。标题使用 `feat:`、`fix:`、`test:`、`docs:` 或 `build:` 加简明动作。逐项选择文件，核对差异和新增文件。禁止提交任何凭据、签名库、抓包、真实用户数据或私有地图源码。
+### 提交与 PR 标题
+
+每条普通提交和 PR 标题都用 `[开发版本] 类型(范围): 具体改动`。版本取根 README 的当前开发分支，直推 dev 也一样。方括号后和英文冒号后各留一个空格。范围可省略，使用小写字母、数字、下划线或短横线，例如 android、ios、rust、timetable。写清动作和对象，避免只写“更新”或“修改”。
+
+```text
+[0.1.0-preview.44] feat(android): 支持按课程名筛选
+[0.1.0-preview.44] fix(rust): 修复跨周查询失败后无法重试的问题
+[0.1.0-preview.44] docs: 补充模拟器自测步骤
+```
+
+| 类型 | 适用场景 |
+| --- | --- |
+| feat | 新功能 |
+| fix | 修复缺陷，统一用 fix |
+| docs | 文档或说明 |
+| refactor | 保持外部行为的重构 |
+| perf | 性能优化 |
+| test | 测试与合成数据 |
+| build | 构建、依赖或打包 |
+| ci | 持续集成和发布工作流 |
+| chore | 其他仓库维护 |
+| style | 只调整代码格式 |
+| revert | 回退已有改动，正文注明原提交 |
+
+每个克隆执行一次 `sh dev-tools/install-hooks.sh`。安装器保留已有钩子。若已有同名钩子，将以下检查分别接入 commit-msg 和 pre-push，后者需要读取 Git 提供的标准输入。
+
+```bash
+python3 dev-tools/commits.py --message "$1"
+python3 dev-tools/commits.py --push
+```
+
+提交时检查标题，推送前检查新增普通提交。新建远端分支时以 origin/dev 为基线。手工检查可运行 `python3 dev-tools/commits.py --range origin/dev HEAD`。最近一条未推送的提交可用 `git commit --amend` 修正。不要改写共享历史。
+
+Mobile CI 在版本分支、dev 的推送以及合入版本分支、dev、main 的 PR 中检查新增提交，跳过合并提交。PR 标题由评审人核对。直推后 CI 失败不会撤销远端提交。Owner 可将纯文档或白名单内的仓库维护改动快进直推 main，并同步 dev。其他成员沿用 PR 和审批流程。纯文档包括 README.md、README.html、AGENTS.md、PR 模板和 docs 下的 Markdown、HTML。此类改动跳过双端构建。提交检查脚本和指定工作流等维护文件见 release.py 的 TOOLING，仍跑开发 CI。两类改动都无需涨包号，main 只校验，不签名、上传或发版。混入应用代码、资源摘要或版本清单时，必须走正常发版流程。
+
+1. 按功能拆小提交。逐项选择文件，核对差异和新增文件。禁止提交任何凭据、签名库、抓包、真实用户数据或私有地图源码。
 2. 推送当前版本分支，提到 `dev`。按模板填自测 SHA、设备、结果、已知风险和未验证项。Fork 贡献者将目标设为上游 `dev`。也可直接推送 dev。
 3. 版本负责人核对 CI 和差异，合并版本 PR。在最新 `dev` 重测，确认依赖、双端共享逻辑、用户说明、覆盖升级和失败恢复。若要修复，回原版本分支追加提交，再提集成 PR。
 4. **先取得负责人同意**，再从同仓 `dev` 提发版 PR 到 `main`。把链接和摘要发到群内，请负责人核对。冻结期间不合入其他改动。若 SHA 变化，重新自测、重新确认。
@@ -128,7 +176,7 @@ git status -sb
 git add -p
 git diff --cached --stat
 git diff --cached --check
-git commit -m "fix: 修复跨周查询重试"
+git commit -m "[0.1.0-preview.44] fix(rust): 修复跨周查询重试"
 git push -u origin HEAD
 gh pr create --base dev --head "$(git branch --show-current)" --web
 ```
@@ -174,7 +222,7 @@ PR 链接 / 已测 dev 完整 SHA
 2. 团队私库先就绪。将已审资源归到团队私库 `main`，按该库的 `mobile/README.md` 安装受限接收端，配置独立 OSS 权限，先在隔离目录跑失败与重放用例。停掉对相同文件有写权限的旧同步任务或确保它们与新流程互斥。
 3. 在 [Environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) 新建 `mobile-preview`，只允许分支 `main`，不允许标签。若希望合并即发版，审批放在 PR。若加环境审批，合并后还需批准部署。单人审批时注意禁止自审选项可能阻挡负责人自己的任务。
 4. 按下表放入环境 Secrets。核验新签名恢复后，停用旧手动工作流并清理旧仓库级 `ANDROID_*` 四项。新任务只使用新名称。普通 CI 权限为只读，仓库不要向 PR 授予生产凭据。
-5. 将 `setup/mobile-release` 提到 `dev`，再由 `dev` 提到 `main`。先在 PR 上跑出检查名称，再启用主分支[规则集](rules/)并确认生效。首次发版任务应显示 `Baseline only` 且跳过 `ship`。
+5. 将 `setup/mobile-release` 提到 `dev`，再由 `dev` 提到 `main`。先在 PR 上跑出检查名称，再启用主分支[规则集](rules/)并确认生效。首次发版任务应显示 `No uploads, tags or release` 且跳过 `ship`。
 6. 联调隔离站点，确认签名、入口、OSS、清单和失败恢复，再将仓库变量 `MOBILE_RELEASE_ENABLED` 设为小写 `yes`。验证服务器角色能写入 ios-preview/ 后才将 MOBILE_IOS_ENABLED 设为 yes。关闭时拦截含 iOS 新构建的发版 PR，Android 单端可独立发布。
 
 | 环境 Secret | 范围 |
@@ -183,7 +231,7 @@ PR 链接 / 已测 dev 完整 SHA
 | `PREVIEW_STORE_PASSWORD`、`PREVIEW_KEY_PASSWORD` | 对应签名库和条目的口令 |
 | `SITE_HOST`、`SITE_KNOWN_HOSTS`、`SITE_KEY` | 站点、核验过的主机公钥和强制命令专用身份。OSS 由服务器角色授权，CI 无需私库令牌 |
 
-规则集 require-ci.json 只保护 main。有写权限的协作者可以创建版本分支和直接更新 dev。合入 main 必须通过检查并由 CODEOWNERS 中的 haiziyao 批准，新增提交会撤销旧批准。Owner 本人仅需合并，无需等另一个人批准。保留 merge commit，关闭合并后自动删除分支。直接 push main 不会发版。
+规则集 require-ci.json 只保护 main。有写权限的协作者可以创建版本分支和直接更新 dev。应用发版合入 main 必须通过检查并由 CODEOWNERS 中的 haiziyao 批准，新增提交会撤销旧批准。Owner 本人仅需合并，无需等另一个人批准。保留 merge commit，关闭合并后自动删除分支。直接 push main 不会发版。
 
 ```bash
 repo=haiziyao/XJTU-Launcher-Mobile
