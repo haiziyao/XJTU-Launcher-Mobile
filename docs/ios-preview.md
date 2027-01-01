@@ -108,13 +108,13 @@ Swift 离线检查与 3 项清单生成测试通过。iPhone 17 模拟器通过 
 
 `./ios/package-preview.sh` 同时在该次打包目录生成 `source.json` 和 `icon.png`，不自动发布。仅使用已有未签名包时，可运行 `python3 -I ios/preview-manifests.py <IPA路径> --output <新目录> --notes '更新说明'`，无需重新编译。离线测试：`python3 -I ios/Tests/test_preview_manifests.py`。
 
-- 发布前递增 `CURRENT_PROJECT_VERSION`，更新 `ios/preview-manifests.py` 的 `NOTES`。应用源只列当前构建；`version` 和 `buildVersion` 分别取包内短版本和构建号，`marketingVersion` 为预览版展示名。日期取 IPA 修改时间（UTC）。新增扩展或签名权限前需同步核对 `appPermissions`，现有脚本只从主应用提取隐私用途说明。
+- 通过[开发者工具](../dev-tools/README.md)递增 `CURRENT_PROJECT_VERSION`，更新说明来自 `dev-tools/release.json`。应用源只列当前构建；`version` 和 `buildVersion` 分别取包内短版本和构建号，`marketingVersion` 为预览版展示名。日期取 IPA 修改时间（UTC）。新增扩展或签名权限前需同步核对 `appPermissions`，现有脚本只从主应用提取隐私用途说明。
 - 获得发布授权后，先部署 IPA 到 `/mobile/ios/preview/`、图标到 `/mobile/ios/icon.png`；核对下载内容和摘要，再分别部署 `/mobile/ios/preview/latest.json` 和 `/mobile/ios/source.json`。前者供客户端检查更新，后者供自签工具订阅。不要上传 Payload 或整份构建目录。
 - 真机验收：用兼容工具添加 `https://xjtu-launcher.cn/mobile/ios/source.json`，从源安装旧构建，用合成数据设置待办和壁纸，刷新签名后确认仍是旧版本。发布新构建后检查能否发现更新、覆盖安装及保留数据，另验钥匙串访问。后台续签由工具处理，不保证成功，也不代表自动安装新版。
 
 ## 地图与交互测试
 
-开发版地图与 Android preview.24 同源，准备脚本核对本地 `Launcher-0.1.0-preview.24-arm64.apk`。准备脚本优先使用本地 Android 发布包，也可通过 `LAUNCHER_MAP_APK` 指定文件。没有本地副本时不下载地图，模拟器使用空资源目录，正式预览打包需要提供本地副本。先校验固定 SHA-256，再将 seat-plugin 和两份许可证提取到忽略的构建目录。升级地图需要同时核对包摘要和桥接协议。打包时会比对资源目录。
+优先按[开发者手册](../dev-tools/README.md)使用团队资源 ZIP，包含同源图书馆输入和教室地图。兼容旧的本机方式，准备脚本核对本地 `Launcher-0.1.0-preview.24-arm64.apk`。准备脚本优先使用本地 Android 发布包，也可通过 `LAUNCHER_MAP_APK` 指定文件。没有本地副本时不下载地图，模拟器使用空资源目录，正式预览打包需要提供本地副本。先校验固定 SHA-256，再将 seat-plugin 和两份许可证提取到忽略的构建目录。升级地图需要同时核对包摘要和桥接协议。打包时会比对资源目录。
 
 - 登录页选择离线体验，点击首页图书馆，在 2D 与 3D 间切换。快速查找使用示例空座，点预约只展示测试提示。离线数据不可用来判断真实空座。
 - 已登录时通过当前会话的 libraryBooking snapshot 获取学校返回的空座。网页只能请求查询和预约预览。原生端负责操作校验和确认，验证码、密码和预约令牌不进入地图。

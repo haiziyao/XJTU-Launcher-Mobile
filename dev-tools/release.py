@@ -1,0 +1,186 @@
+"""Plan Preview releases. This command never pushes, merges or uploads."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+FILE = 'dev-tools/release.json'
+PROJECT = ROOT / 'ios/Launcher.xcodeproj/project.pbxproj'
+REPO = 'haiziyao/XJTU-Launcher-Mobile'
+OWNER = 'haiziyao'
+PLATFORMS = ('android', 'ios')
+INITIAL_MAIN = '5418190039d33c33535ad6f6b6a76849f0f1354f'
+INITIAL = {'android': 43, 'ios': 10}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+
+
+def read_plan(data):
+    p = json.loads(data)
+    require(set(p) == {'version', 'android', 'ios', 'notes'}, 'Unexpected release fields')
+    require(p['version'] == '0.1.0', 'New marketing version requires client and update review')
+    for k in PLATFORMS:
+        require(type(p[k]) is int and INITIAL[k] <= p[k] <= 2100000000, f'Invalid {k} build')
+    require(isinstance(p['notes'], str) and 1 <= len(p['notes']) <= 1024
+            and p['notes'].strip() == p['notes'] and p['notes'].isprintable(), 'Invalid notes')
+    return p
+
+
+def current():
+    return read_plan((ROOT / FILE).read_text(encoding='utf-8'))
+
+
+def check_project(p):
+    project = PROJECT.read_text()
+    require(re.findall(r'CURRENT_PROJECT_VERSION = ([^;]+);', project) == [str(p['ios'])] * 2,
+            'Both iOS configurations must match release.json')
+    require(re.findall(r'MARKETING_VERSION = ([^;]+);', project) == [p['version']] * 2,
+            'Mismatched iOS marketing version')
+    readme = (ROOT / 'README.md').read_text()
+    for k, suffix in [('android', 'arm64.apk'), ('ios', 'unsigned.ipa')]:
+        name = f"Launcher-{p['version']}-preview.{p[k]}-{suffix}"
+        require(f'/download/{k}-preview/{name}' in readme, f'Update {k} download in README')
+
+
+def changes(old, new):
+    require(all(new[k] >= old[k] for k in PLATFORMS), 'Build numbers cannot decrease')
+    changed = [k for k in PLATFORMS if new[k] > old[k]]
+    require(changed, 'Increase at least one build number before release')
+    require(new['notes'] != old['notes'], 'Write release notes for this version')
+    return changed
+
+
+def branch(p, changed):
+    num = p[changed[0]]
+    prefix = 'dev-ios-' if changed == ['ios'] else 'dev-'
+    extra = f"-ios.{p['ios']}" if len(changed) == 2 else ''
+    return f"{prefix}{p['version']}-preview.{num}{extra}"
+
+
+def check_route(base, head, same_repo, expected):
+    if base == 'main':
+        require(same_repo and head == 'dev', 'Only the upstream dev branch can enter main')
+    elif base == 'dev':
+        require(head == expected, f'Expected version branch {expected}')
+    else:
+        raise ValueError('Unknown PR target')
+
+
+def check_merge(pr, sha, parents):
+    require(pr['merged'] and pr['merge_commit_sha'] == sha and pr['merged_by']['login'] == OWNER,
+            'Release requires the owner to merge this PR')
+    require(pr['base']['repo']['full_name'] == REPO and pr['base']['ref'] == 'main',
+            'Wrong release target')
+    check_route('main', pr['head']['ref'], pr['head']['repo']['full_name'] == REPO, '')
+    require(len(parents) == 2 and parents[1] == pr['head']['sha'], 'Use Create a merge commit')
+
+
+def api(path):
+    return json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/{path}']))
+
+
+def authorize():
+    sha = os.environ['GITHUB_SHA']
+    require(os.environ['GITHUB_REPOSITORY'] == REPO and os.environ['GITHUB_REF'] == 'refs/heads/main'
+            and os.environ['GITHUB_EVENT_NAME'] == 'push'
+            and os.environ['GITHUB_ACTOR'] == os.environ['GITHUB_TRIGGERING_ACTOR'] == OWNER,
+            'Owner and upstream main required')
+    require(api('git/ref/heads/main')['object']['sha'] == sha == git('rev-parse', 'HEAD'),
+            'Stale release. Review the current main commit')
+    event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    parents = git('show', '-s', '--format=%P', sha).split()
+    require(not event['forced'] and len(parents) == 2 and parents[0] == event['before'],
+            'Expected one non-forced merge')
+    prs = [p for p in api(f'commits/{sha}/pulls') if p['merge_commit_sha'] == sha and p['base']['ref'] == 'main']
+    require(len(prs) == 1, 'Missing or ambiguous release PR')
+    check_merge(api(f"pulls/{prs[0]['number']}"), sha, parents)
+    return parents[0]
+
+
+def plan(base, head, same_repo, previous):
+    p = current()
+    check_project(p)
+    revision = git('rev-parse', '--verify', previous + '^{commit}')
+    old = INITIAL
+    if revision == INITIAL_MAIN:
+        require(all(p[k] == INITIAL[k] for k in PLATFORMS), 'Bootstrap only aligns Android 43 and iOS 10')
+        changed, expected = [], 'setup/mobile-release'
+    else:
+        old = read_plan(git('show', revision + ':' + FILE))
+        changed = changes(old, p)
+        expected = branch(p, changed)
+    check_route(base, head, same_repo, expected)
+    return {'publish': str(bool(changed)).lower(), 'branch': expected,
+            'tag': expected.replace('dev-', 'mobile-', 1) if changed else '',
+            'android': str(p['android']) if 'android' in changed else '',
+            'ios': str(p['ios']) if 'ios' in changed else '',
+            'previous_android': str(old['android']) if changed else '',
+            'previous_ios': str(old['ios']) if changed else ''}
+
+
+def start(args):
+    require(git('branch', '--show-current') == 'dev' and not git('status', '--porcelain'),
+            'Start on a clean dev checkout')
+    require(git('rev-parse', 'HEAD') == git('rev-parse', 'origin/dev'), 'Sync dev first')
+    require(not git('diff', '--name-only', 'origin/main', 'HEAD'), 'Release the current dev first')
+    old = current()
+    check_project(old)
+    p = read_plan(json.dumps(dict(old, notes=args.notes, **{k: getattr(args, k)
+                       for k in PLATFORMS if getattr(args, k) is not None})))
+    name = branch(p, changes(old, p))
+    git('switch', '-c', name)
+    (ROOT / FILE).write_text(json.dumps(p, indent=2, ensure_ascii=False) + '\n')
+    PROJECT.write_text(PROJECT.read_text().replace(f"CURRENT_PROJECT_VERSION = {old['ios']};",
+                                                  f"CURRENT_PROJECT_VERSION = {p['ios']};"))
+    doc = ROOT / 'README.md'
+    text = doc.read_text()
+    for k, label, suffix in [('android', 'Android', 'arm64.apk'), ('ios', 'iOS', 'unsigned.ipa')]:
+        for fmt in ['下载 Preview {} ', label + ' Preview {}', 'preview.{}-' + suffix]:
+            if fmt.startswith('下载'):
+                text = re.sub(r'(下载 Preview )' + str(old[k]) + r'(?= [^\]]+\]\([^)]*/' + k + '-preview/)',
+                              lambda m: m[1] + str(p[k]), text)
+            else:
+                text = text.replace(fmt.format(old[k]), fmt.format(p[k]))
+    doc.write_text(text)
+    check_project(p)
+    print(name, '已建立本地分支。请补充 README 的用户说明和自测记录。')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='action', required=True)
+    new = sub.add_parser('start')
+    for platform in PLATFORMS:
+        new.add_argument('--' + platform, type=int)
+    new.add_argument('--notes', required=True)
+    sub.add_parser('check')
+    sub.add_parser('merged')
+    args = parser.parse_args()
+    try:
+        if args.action == 'start':
+            start(args)
+        else:
+            if args.action == 'merged':
+                result = plan('main', 'dev', True, authorize())
+            else:
+                head = os.getenv('GITHUB_HEAD_REF') or git('branch', '--show-current')
+                base = os.getenv('GITHUB_BASE_REF') or ('main' if head == 'dev' else 'dev')
+                result = plan(base, head,
+                              os.getenv('HEAD_REPO', REPO) == REPO, 'origin/main')
+            print(json.dumps(result))
+            if 'GITHUB_OUTPUT' in os.environ:
+                with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+                    for key, value in result.items():
+                        print(f'{key}={value}', file=out)
+    except ValueError as error:
+        raise SystemExit(str(error))

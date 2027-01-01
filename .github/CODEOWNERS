@@ -1,0 +1,7 @@
+# Changes that can affect the distribution chain
+/.github/ @haiziyao
+/dev-tools/ @haiziyao
+/android/preview/ @haiziyao
+/android/app/build.gradle.kts @haiziyao
+/ios/*preview* @haiziyao
+/ios/prepare-map.py @haiziyao

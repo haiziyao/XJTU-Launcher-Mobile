@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,7 +14,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = providers.gradleProperty("previewCode").orNull?.toInt() ?: 9
+        val preview = JsonSlurper().parse(rootProject.file("../dev-tools/release.json")) as Map<*, *>
+        versionCode = providers.gradleProperty("previewCode").orNull?.toInt() ?: preview["android"] as Int
         versionName = "0.1.0-preview.$versionCode"
         val url = providers.gradleProperty("updateUrl").getOrElse("https://xjtu-launcher.cn/mobile/preview/latest.json")
         require(url.all { it.code in 33..126 && it !in "\\\"" })

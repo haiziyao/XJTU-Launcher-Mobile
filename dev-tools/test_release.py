@@ -1,0 +1,103 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+import delivery as d
+import release as r
+
+
+class Rules(unittest.TestCase):
+    def setUp(self):
+        self.old = dict(r.INITIAL, version='0.1.0', notes='旧版')
+        self.new = dict(self.old, android=44, ios=11, notes='新版')
+
+    def test_routes(self):
+        for platforms, expected in [(['android'], 'dev-0.1.0-preview.44'),
+                                    (['ios'], 'dev-ios-0.1.0-preview.11'),
+                                    (['android', 'ios'], 'dev-0.1.0-preview.44-ios.11')]:
+            p = dict(self.old, notes='新版', **{k: self.new[k] for k in platforms})
+            self.assertEqual(platforms, r.changes(self.old, p))
+            self.assertEqual(expected, r.branch(p, platforms))
+            r.check_route('dev', expected, False, expected)
+        r.check_route('main', 'dev', True, '')
+        for base, head, same_repo in [('main', 'dev', False), ('main', 'dev-0.1.0-preview.44', True),
+                                      ('dev', 'dev', True), ('dev', 'feature/foo', True)]:
+            with self.assertRaises(ValueError):
+                r.check_route(base, head, same_repo, 'dev-0.1.0-preview.44')
+
+    def test_version_and_notes(self):
+        for bad in [self.old, dict(self.new, notes='旧版'), dict(self.new, android=42)]:
+            with self.assertRaises(ValueError):
+                r.changes(self.old, bad)
+        for key, value in [('android', True), ('ios', '11'), ('version', '1.0'), ('notes', 'x\ny')]:
+            with self.assertRaises(ValueError):
+                r.read_plan(json.dumps(dict(self.new, **{key: value})))
+
+    def test_owner_commit_and_branch(self):
+        pr = {'merged': True, 'merged_by': {'login': r.OWNER}, 'merge_commit_sha': 'merge',
+              'base': {'ref': 'main', 'repo': {'full_name': r.REPO}},
+              'head': {'ref': 'dev', 'repo': {'full_name': r.REPO}, 'sha': 'tested'}}
+        r.check_merge(pr, 'merge', ['base', 'tested'])
+        for key, bad in [('merged', False), ('merge_commit_sha', 'stale'),
+                         ('merged_by', {'login': 'contributor'})]:
+            with self.assertRaises(ValueError):
+                r.check_merge(dict(pr, **{key: bad}), 'merge', ['base', 'tested'])
+        for parents in [['base'], ['base', 'changed']]:
+            with self.assertRaises(ValueError):
+                r.check_merge(pr, 'merge', parents)
+
+    def test_first_sync_never_republishes(self):
+        with patch.object(r, 'git', return_value=r.INITIAL_MAIN), patch.object(r, 'current', return_value=self.old), \
+                patch.object(r, 'check_project'):
+            self.assertEqual('false', r.plan('main', 'dev', True, 'parent')['publish'])
+            with patch.object(r, 'current', return_value=self.new), self.assertRaises(ValueError):
+                r.plan('main', 'dev', True, 'parent')
+
+    def test_start_in_disposable_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'dev-tools').mkdir()
+            project = root / 'project'
+            project.write_text('CURRENT_PROJECT_VERSION = 10; MARKETING_VERSION = 0.1.0;\n' * 2)
+            (root / r.FILE).write_text(json.dumps(self.old))
+            (root / 'README.md').write_text(
+                '[下载 Preview 43 测试包](/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk)\n'
+                '[下载 Preview 10 未签名 IPA](/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa)')
+            with patch.object(r, 'ROOT', root), patch.object(r, 'PROJECT', project):
+                r.git('init', '-q', '-b', 'dev')
+                r.git('add', '.')
+                r.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                      '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline')
+                for b in ('main', 'dev'):
+                    r.git('update-ref', 'refs/remotes/origin/' + b, 'HEAD')
+                r.start(type('Options', (), self.new))
+                name = r.git('branch', '--show-current')
+                self.assertEqual('dev-0.1.0-preview.44-ios.11', name)
+                self.assertEqual('true', r.plan('dev', name, True, 'origin/main')['publish'])
+                self.assertIn('下载 Preview 11', (root / 'README.md').read_text())
+
+
+class Mirror(unittest.TestCase):
+    def test_both_downloads_and_redirect(self):
+        m = dict(versionCode=44, bytes=3, sha256=d.sha(b'abc'))
+        url = urlsplit('https://' + d.MIRROR + '/android-preview/' + d.filename('android', 44))
+        with patch.object(d, 'fetch', side_effect=[url, b'abc', b'abc']) as read:
+            d.downloads('android', m)
+            self.assertEqual(3, read.call_count)
+        for results in [[url, b'abc', b'bad'], [url, b'ab'], [url._replace(netloc='example.invalid')]]:
+            with patch.object(d, 'fetch', side_effect=results), self.assertRaises(ValueError):
+                d.downloads('android', m)
+
+    def test_source(self):
+        m = dict(applicationId=d.APPS['ios'], versionCode=11, versionName='0.1.0-preview.11',
+                 url='https://example.invalid/example.ipa', bytes=4, notes='自签')
+        entry = dict(version='0.1.0', buildVersion='11', marketingVersion=m['versionName'],
+                     downloadURL=m['url'], size=4, localizedDescription='自签')
+        source = {'apps': [dict(bundleIdentifier=m['applicationId'], versions=[entry])]}
+        d.check_source(source, m)
+        entry['buildVersion'] = '10'
+        with self.assertRaises(ValueError):
+            d.check_source(source, m)
