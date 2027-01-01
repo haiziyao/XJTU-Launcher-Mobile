@@ -1,7 +1,2 @@
-# Changes that can affect the distribution chain
-/.github/ @haiziyao
-/dev-tools/ @haiziyao
-/android/preview/ @haiziyao
-/android/app/build.gradle.kts @haiziyao
-/ios/*preview* @haiziyao
-/ios/prepare-map.py @haiziyao
+# main requires the owner's approval for changes merged by other collaborators.
+* @haiziyao

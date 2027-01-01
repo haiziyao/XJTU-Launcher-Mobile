@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: plan
-        name: Require owner merge from upstream dev and current main SHA
+        name: Require owner merge or owner approval of the current dev commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 dev-tools/release.py merged

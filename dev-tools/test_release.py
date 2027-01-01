@@ -21,12 +21,14 @@ class Rules(unittest.TestCase):
             p = dict(self.old, notes='新版', **{k: self.new[k] for k in platforms})
             self.assertEqual(platforms, r.changes(self.old, p))
             self.assertEqual(expected, r.branch(p, platforms))
-            r.check_route('dev', expected, False, expected)
-        r.check_route('main', 'dev', True, '')
+            r.check_route('dev', expected, False)
+        r.check_route('main', 'dev', True)
+        r.check_route('dev-0.2.1', 'feature/foo', True)
+        r.check_route('dev', 'dev-0.2.1', True)
         for base, head, same_repo in [('main', 'dev', False), ('main', 'dev-0.1.0-preview.44', True),
-                                      ('dev', 'dev', True), ('dev', 'feature/foo', True)]:
+                                      ('unknown', 'feature/foo', True)]:
             with self.assertRaises(ValueError):
-                r.check_route(base, head, same_repo, 'dev-0.1.0-preview.44')
+                r.check_route(base, head, same_repo)
 
     def test_version_and_notes(self):
         for bad in [self.old, dict(self.new, notes='旧版'), dict(self.new, android=42)]:
@@ -45,6 +47,12 @@ class Rules(unittest.TestCase):
                          ('merged_by', {'login': 'contributor'})]:
             with self.assertRaises(ValueError):
                 r.check_merge(dict(pr, **{key: bad}), 'merge', ['base', 'tested'])
+        other = dict(pr, merged_by={'login': 'contributor'})
+        approval = {'user': {'login': r.OWNER}, 'commit_id': 'tested', 'state': 'APPROVED'}
+        r.check_merge(other, 'merge', ['base', 'tested'], [approval])
+        for invalid in [[dict(approval, commit_id='old')], [approval, dict(approval, state='DISMISSED')]]:
+            with self.assertRaises(ValueError):
+                r.check_merge(other, 'merge', ['base', 'tested'], invalid)
         for parents in [['base'], ['base', 'changed']]:
             with self.assertRaises(ValueError):
                 r.check_merge(pr, 'merge', parents)
@@ -65,7 +73,7 @@ class Rules(unittest.TestCase):
             (root / r.FILE).write_text(json.dumps(self.old))
             (root / 'README.md').write_text(
                 '[下载 Preview 43 测试包](/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk)\n'
-                '[下载 Preview 10 未签名 IPA](/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa)')
+                '[下载 Preview 10 未签名 IPA](/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa)\n\n### Android Preview 43 和 iOS Preview 10\n\n旧版\n')
             with patch.object(r, 'ROOT', root), patch.object(r, 'PROJECT', project):
                 r.git('init', '-q', '-b', 'dev')
                 r.git('add', '.')
@@ -76,7 +84,14 @@ class Rules(unittest.TestCase):
                 r.start(type('Options', (), self.new))
                 name = r.git('branch', '--show-current')
                 self.assertEqual('dev-0.1.0-preview.44-ios.11', name)
-                self.assertEqual('true', r.plan('dev', name, True, 'origin/main')['publish'])
+                self.assertEqual('false', r.plan('dev', name, True, 'origin/main')['publish'])
+                self.assertEqual('true', r.plan('main', 'dev', True, 'origin/main')['publish'])
+                doc = root / 'README.md'
+                doc.write_text(doc.read_text().replace('新版', '过时说明'))
+                with self.assertRaises(ValueError):
+                    r.plan('main', 'dev', True, 'origin/main')
+                r.sync(r.current())
+                self.assertIn('新版', doc.read_text())
                 self.assertIn('下载 Preview 11', (root / 'README.md').read_text())
 
 

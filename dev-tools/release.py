@@ -47,9 +47,31 @@ def check_project(p):
     require(re.findall(r'MARKETING_VERSION = ([^;]+);', project) == [p['version']] * 2,
             'Mismatched iOS marketing version')
     readme = (ROOT / 'README.md').read_text()
+    require(readme == render_readme(readme, p), 'README is stale. Run python3 dev-tools/release.py sync')
+
+
+def render_readme(text, p):
     for k, suffix in [('android', 'arm64.apk'), ('ios', 'unsigned.ipa')]:
         name = f"Launcher-{p['version']}-preview.{p[k]}-{suffix}"
-        require(f'/download/{k}-preview/{name}' in readme, f'Update {k} download in README')
+        pattern = r'(下载 Preview )\d+( [^\]]+\]\((?:https://xjtu-launcher.cn)?/download/' + k + r'-preview/)[^)]+'
+        text, count = re.subn(pattern, lambda m: m[1] + str(p[k]) + m[2] + name, text)
+        require(count == 1, f'Missing or ambiguous {k} download link')
+    block = f"### Android Preview {p['android']} 和 iOS Preview {p['ios']}\n\n{p['notes']}\n"
+    text, count = re.subn(r'(?m)^### Android Preview [0-9]+ 和 iOS Preview [0-9]+\n\n[^\n]+\n',
+                          lambda _: block, text)
+    require(count == 1, 'Keep the Preview heading and update paragraph in README')
+    return text
+
+
+def sync(p):
+    doc = ROOT / 'README.md'
+    readme = render_readme(doc.read_text(), p)
+    project, count = re.subn(r'CURRENT_PROJECT_VERSION = [0-9]+;',
+                             f"CURRENT_PROJECT_VERSION = {p['ios']};", PROJECT.read_text())
+    require(count == 2, 'Review Xcode version fields')
+    doc.write_text(readme)
+    PROJECT.write_text(project)
+    check_project(p)
 
 
 def changes(old, new):
@@ -67,21 +89,23 @@ def branch(p, changed):
     return f"{prefix}{p['version']}-preview.{num}{extra}"
 
 
-def check_route(base, head, same_repo, expected):
+def check_route(base, head, same_repo):
     if base == 'main':
         require(same_repo and head == 'dev', 'Only the upstream dev branch can enter main')
-    elif base == 'dev':
-        require(head == expected, f'Expected version branch {expected}')
     else:
-        raise ValueError('Unknown PR target')
+        require(base == 'dev' or base.startswith('dev-'), 'Unknown integration target')
 
 
-def check_merge(pr, sha, parents):
-    require(pr['merged'] and pr['merge_commit_sha'] == sha and pr['merged_by']['login'] == OWNER,
-            'Release requires the owner to merge this PR')
+def check_merge(pr, sha, parents, reviews=()):
+    require(pr['merged'] and pr['merge_commit_sha'] == sha, 'Unexpected merge commit')
+    if pr['merged_by']['login'] != OWNER:
+        opinion = [r for r in reviews if r.get('user') and r['user']['login'] == OWNER
+                   and r['state'] in ('APPROVED', 'DISMISSED', 'CHANGES_REQUESTED')]
+        require(opinion and opinion[-1]['state'] == 'APPROVED'
+                and opinion[-1]['commit_id'] == pr['head']['sha'], 'Owner approval required for this SHA')
     require(pr['base']['repo']['full_name'] == REPO and pr['base']['ref'] == 'main',
             'Wrong release target')
-    check_route('main', pr['head']['ref'], pr['head']['repo']['full_name'] == REPO, '')
+    check_route('main', pr['head']['ref'], pr['head']['repo']['full_name'] == REPO)
     require(len(parents) == 2 and parents[1] == pr['head']['sha'], 'Use Create a merge commit')
 
 
@@ -93,8 +117,8 @@ def authorize():
     sha = os.environ['GITHUB_SHA']
     require(os.environ['GITHUB_REPOSITORY'] == REPO and os.environ['GITHUB_REF'] == 'refs/heads/main'
             and os.environ['GITHUB_EVENT_NAME'] == 'push'
-            and os.environ['GITHUB_ACTOR'] == os.environ['GITHUB_TRIGGERING_ACTOR'] == OWNER,
-            'Owner and upstream main required')
+            and os.environ['GITHUB_TRIGGERING_ACTOR'] in (OWNER, os.environ['GITHUB_ACTOR']),
+            'Expected upstream main and original actor or owner')
     require(api('git/ref/heads/main')['object']['sha'] == sha == git('rev-parse', 'HEAD'),
             'Stale release. Review the current main commit')
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -103,12 +127,27 @@ def authorize():
             'Expected one non-forced merge')
     prs = [p for p in api(f'commits/{sha}/pulls') if p['merge_commit_sha'] == sha and p['base']['ref'] == 'main']
     require(len(prs) == 1, 'Missing or ambiguous release PR')
-    check_merge(api(f"pulls/{prs[0]['number']}"), sha, parents)
+    path = f"pulls/{prs[0]['number']}"
+    pr = api(path)
+    require(pr['merged_by']['login'] == os.environ['GITHUB_ACTOR'], 'Unexpected push actor')
+    reviews = []
+    if pr['merged_by']['login'] != OWNER:
+        pages = subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
+                                         f'repos/{REPO}/{path}/reviews?per_page=100'])
+        reviews = [r for page in json.loads(pages) for r in page]
+    check_merge(pr, sha, parents, reviews)
     return parents[0]
 
 
 def plan(base, head, same_repo, previous):
+    check_route(base, head, same_repo)
     p = current()
+    if base != 'main':
+        try:
+            check_project(p)
+        except ValueError as err:
+            print('::warning::' + str(err))
+        return {'publish': 'false'}
     check_project(p)
     revision = git('rev-parse', '--verify', previous + '^{commit}')
     old = INITIAL
@@ -119,7 +158,6 @@ def plan(base, head, same_repo, previous):
         old = read_plan(git('show', revision + ':' + FILE))
         changed = changes(old, p)
         expected = branch(p, changed)
-    check_route(base, head, same_repo, expected)
     return {'publish': str(bool(changed)).lower(), 'branch': expected,
             'tag': expected.replace('dev-', 'mobile-', 1) if changed else '',
             'android': str(p['android']) if 'android' in changed else '',
@@ -140,19 +178,7 @@ def start(args):
     name = branch(p, changes(old, p))
     git('switch', '-c', name)
     (ROOT / FILE).write_text(json.dumps(p, indent=2, ensure_ascii=False) + '\n')
-    PROJECT.write_text(PROJECT.read_text().replace(f"CURRENT_PROJECT_VERSION = {old['ios']};",
-                                                  f"CURRENT_PROJECT_VERSION = {p['ios']};"))
-    doc = ROOT / 'README.md'
-    text = doc.read_text()
-    for k, label, suffix in [('android', 'Android', 'arm64.apk'), ('ios', 'iOS', 'unsigned.ipa')]:
-        for fmt in ['下载 Preview {} ', label + ' Preview {}', 'preview.{}-' + suffix]:
-            if fmt.startswith('下载'):
-                text = re.sub(r'(下载 Preview )' + str(old[k]) + r'(?= [^\]]+\]\([^)]*/' + k + '-preview/)',
-                              lambda m: m[1] + str(p[k]), text)
-            else:
-                text = text.replace(fmt.format(old[k]), fmt.format(p[k]))
-    doc.write_text(text)
-    check_project(p)
+    sync(p)
     print(name, '已建立本地分支。请补充 README 的用户说明和自测记录。')
 
 
@@ -163,11 +189,14 @@ if __name__ == '__main__':
     for platform in PLATFORMS:
         new.add_argument('--' + platform, type=int)
     new.add_argument('--notes', required=True)
+    sub.add_parser('sync')
     sub.add_parser('check')
     sub.add_parser('merged')
     args = parser.parse_args()
     try:
-        if args.action == 'start':
+        if args.action == 'sync':
+            sync(current())
+        elif args.action == 'start':
             start(args)
         else:
             if args.action == 'merged':

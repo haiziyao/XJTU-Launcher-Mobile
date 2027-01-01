@@ -1,9 +1,9 @@
 name: Mobile CI
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, 'dev-*']
   push:
-    branches: ['dev-*']
+    branches: [dev, 'dev-*']
 
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
         env:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
+          echo '合入 main 前请更新 dev-tools/release.json，运行 `python3 dev-tools/release.py sync` 并提交 README 与版本文件。' >> "$GITHUB_STEP_SUMMARY"
           python3 dev-tools/release.py check
           python3 -m unittest discover -s dev-tools
           python3 -I ios/Tests/test_preview_manifests.py
