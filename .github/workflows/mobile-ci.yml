@@ -25,6 +25,7 @@ jobs:
       - name: Check version, PR route and release tools
         id: policy
         env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
           echo '合入 main 前请更新 dev-tools/release.json，运行 `python3 dev-tools/release.py sync` 并提交 README 与版本文件。' >> "$GITHUB_STEP_SUMMARY"

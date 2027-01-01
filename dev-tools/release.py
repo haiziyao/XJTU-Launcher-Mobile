@@ -203,9 +203,9 @@ if __name__ == '__main__':
                 result = plan('main', 'dev', True, authorize())
             else:
                 head = os.getenv('GITHUB_HEAD_REF') or git('branch', '--show-current')
-                base = os.getenv('GITHUB_BASE_REF') or ('main' if head == 'dev' else 'dev')
+                base = os.getenv('GITHUB_BASE_REF') or ('main' if head == 'dev' and not os.getenv('GITHUB_ACTIONS') else 'dev')
                 result = plan(base, head,
-                              os.getenv('HEAD_REPO', REPO) == REPO, 'origin/main')
+                              os.getenv('HEAD_REPO', REPO) == REPO, os.getenv('PR_BASE_SHA') or 'origin/main')
             print(json.dumps(result))
             if 'GITHUB_OUTPUT' in os.environ:
                 with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
