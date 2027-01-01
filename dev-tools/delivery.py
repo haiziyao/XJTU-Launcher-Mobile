@@ -68,12 +68,14 @@ def fetch(host, path, limit, head=False):
 def downloads(kind, m):
     name = filename(kind, m['versionCode'])
     path = f'/{kind}-preview/{name}'
+    # Signed links expire quickly. Finish the slower origin read before requesting one.
+    origin = fetch(SITE, '/' + PATHS[kind] + name, m['bytes'])
+    verify(len(origin) == m['bytes'] and sha(origin) == m['sha256'], 'Origin mismatch')
     redirect = fetch(SITE, '/download' + path, 0, True)
     verify(redirect.scheme == 'https' and redirect.netloc == MIRROR and redirect.path == path
            and not redirect.fragment, 'Unexpected download route')
-    for host, route in [(SITE, '/' + PATHS[kind] + name), (MIRROR, path + '?' + redirect.query)]:
-        data = fetch(host, route, m['bytes'])
-        verify(len(data) == m['bytes'] and sha(data) == m['sha256'], 'Origin or OSS mismatch')
+    data = fetch(MIRROR, path + '?' + redirect.query, m['bytes'])
+    verify(len(data) == m['bytes'] and sha(data) == m['sha256'], 'OSS mismatch')
 
 
 def live(kind, m):

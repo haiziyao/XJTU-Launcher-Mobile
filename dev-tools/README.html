@@ -229,7 +229,7 @@ PR 链接 / 已测 dev 完整 SHA
 </tr>
 <tr>
 <td>构建</td>
-<td>固定 Olympus，下载并校验私有 ZIP，仅构建递增的平台</td>
+<td>固定 Olympus，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台</td>
 <td>缺少资源、摘要不符或构建失败</td>
 </tr>
 <tr>
@@ -266,7 +266,7 @@ PR 链接 / 已测 dev 完整 SHA
 <li>在 <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments">Environments</a> 新建 <code>mobile-preview</code>，只允许分支 <code>main</code>，不允许标签。若希望合并即发版，审批放在 PR。若加环境审批，合并后还需批准部署。单人审批时注意禁止自审选项可能阻挡负责人自己的任务。</li>
 <li>按下表放入环境 Secrets。核验新签名恢复后，停用旧手动工作流并清理旧仓库级 <code>ANDROID_*</code> 四项。新任务只使用新名称。普通 CI 权限为只读，仓库不要向 PR 授予生产凭据。</li>
 <li>将 <code>setup/mobile-release</code> 提到 <code>dev</code>，再由 <code>dev</code> 提到 <code>main</code>。两次均核对 CI。先在 PR 上跑出检查名称，再启用两份<a href="rules/">规则集</a>并确认生效。首次发版任务应显示 <code>Baseline only</code> 且跳过 <code>ship</code>。</li>
-<li>联调隔离站点，确认签名、入口、OSS、清单和失败恢复，再将仓库变量 <code>MOBILE_RELEASE_ENABLED</code> 设为小写 <code>yes</code>。下一次真实版本 PR 由负责人决定是否合并。</li>
+<li>联调隔离站点，确认签名、入口、OSS、清单和失败恢复，再将仓库变量 <code>MOBILE_RELEASE_ENABLED</code> 设为小写 <code>yes</code>。验证服务器角色能写入 ios-preview/ 后才将 MOBILE_IOS_ENABLED 设为 yes。关闭时拦截含 iOS 新构建的发版 PR，Android 单端可独立发布。</li>
 </ol>
 <div class="scroll"><table>
 <thead>
@@ -276,10 +276,6 @@ PR 链接 / 已测 dev 完整 SHA
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>MAPS_READ_TOKEN</code></td>
-<td>仅团队私库 Contents 只读，按摘要读取指定 ZIP</td>
-</tr>
 <tr>
 <td><code>PREVIEW_KEYSTORE_B64</code>、<code>PREVIEW_KEY_ALIAS</code></td>
 <td>原 Preview 签名库与别名</td>

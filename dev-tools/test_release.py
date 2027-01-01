@@ -84,10 +84,10 @@ class Mirror(unittest.TestCase):
     def test_both_downloads_and_redirect(self):
         m = dict(versionCode=44, bytes=3, sha256=d.sha(b'abc'))
         url = urlsplit('https://' + d.MIRROR + '/android-preview/' + d.filename('android', 44))
-        with patch.object(d, 'fetch', side_effect=[url, b'abc', b'abc']) as read:
+        with patch.object(d, 'fetch', side_effect=[b'abc', url, b'abc']) as read:
             d.downloads('android', m)
             self.assertEqual(3, read.call_count)
-        for results in [[url, b'abc', b'bad'], [url, b'ab'], [url._replace(netloc='example.invalid')]]:
+        for results in [[b'abc', url, b'bad'], [b'ab'], [b'abc', url._replace(netloc='example.invalid')]]:
             with patch.object(d, 'fetch', side_effect=results), self.assertRaises(ValueError):
                 d.downloads('android', m)
 

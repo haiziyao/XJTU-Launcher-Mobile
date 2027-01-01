@@ -39,6 +39,12 @@ jobs:
       - if: steps.plan.outputs.publish == 'false'
         run: echo "Baseline only. No uploads, tags or release." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify iOS mirror authorization
+        if: steps.plan.outputs.ios != '' && vars.MOBILE_IOS_ENABLED != 'yes'
+        run: |
+          echo "::error::Verify the site's iOS mirror write permission before an iOS release."
+          exit 1
+
   ship:
     if: needs.authorize.outputs.publish == 'true'
     needs: authorize
@@ -92,15 +98,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '23'
-      - name: Read only the pinned team bundle
-        env:
-          GH_TOKEN: ${{ secrets.MAPS_READ_TOKEN }}
-        run: |
-          digest=$(cat dev-tools/maps.sha256)
-          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-          gh api -H "Accept: application/vnd.github.raw+json" \
-            "repos/haiziyao/XJTU-Launcher-Private/contents/mobile/$digest.zip?ref=main" > "$LAUNCHER_MAP_APK"
-          python3 dev-tools/maps.py "$LAUNCHER_MAP_APK" "$MAPS"
+      - name: Check the team's pinned resource bundle
+        run: python3 dev-tools/maps.py "$LAUNCHER_MAP_APK" "$MAPS"
       - name: Build APK with release resources and no test flags
         if: env.ANDROID_CODE != '' && steps.prior.outputs.resume != 'true'
         working-directory: mobile/android

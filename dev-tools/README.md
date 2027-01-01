@@ -153,7 +153,7 @@ PR 链接 / 已测 dev 完整 SHA
 | 阶段 | 自动动作 | 停止条件 |
 | --- | --- | --- |
 | 验证 | 校验 owner、本仓 dev、两个父提交、关联 PR、当前 main、版本差异 | 直接 push、其他来源、过期提交、降号或未启用 |
-| 构建 | 固定 Olympus，下载并校验私有 ZIP，仅构建递增的平台 | 缺少资源、摘要不符或构建失败 |
+| 构建 | 固定 Olympus，通过站点受限命令读取并校验团队 ZIP，仅构建递增的平台 | 缺少资源、摘要不符或构建失败 |
 | 验包 | Android 沿用 Preview 证书，iOS 为未签名 ARM64。按最终文件生成清单，逐文件核对两份地图 | 签名、包名、版本、资源或应用源不一致 |
 | 分发 | 先保存按提交归档的候选，再写版本文件和 OSS，完整回读源站与镜像 | 同名异包、错误跳转、字节数或 SHA-256 不符 |
 | 切换 | 锁定并复核旧清单，逐文件原子替换下载页、应用源与清单 | 旧版本已变或写入失败。捕获到写入异常时恢复已切换的文件 |
@@ -173,11 +173,10 @@ PR 链接 / 已测 dev 完整 SHA
 3. 在 [Environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) 新建 `mobile-preview`，只允许分支 `main`，不允许标签。若希望合并即发版，审批放在 PR。若加环境审批，合并后还需批准部署。单人审批时注意禁止自审选项可能阻挡负责人自己的任务。
 4. 按下表放入环境 Secrets。核验新签名恢复后，停用旧手动工作流并清理旧仓库级 `ANDROID_*` 四项。新任务只使用新名称。普通 CI 权限为只读，仓库不要向 PR 授予生产凭据。
 5. 将 `setup/mobile-release` 提到 `dev`，再由 `dev` 提到 `main`。两次均核对 CI。先在 PR 上跑出检查名称，再启用两份[规则集](rules/)并确认生效。首次发版任务应显示 `Baseline only` 且跳过 `ship`。
-6. 联调隔离站点，确认签名、入口、OSS、清单和失败恢复，再将仓库变量 `MOBILE_RELEASE_ENABLED` 设为小写 `yes`。下一次真实版本 PR 由负责人决定是否合并。
+6. 联调隔离站点，确认签名、入口、OSS、清单和失败恢复，再将仓库变量 `MOBILE_RELEASE_ENABLED` 设为小写 `yes`。验证服务器角色能写入 ios-preview/ 后才将 MOBILE_IOS_ENABLED 设为 yes。关闭时拦截含 iOS 新构建的发版 PR，Android 单端可独立发布。
 
 | 环境 Secret | 范围 |
 | --- | --- |
-| `MAPS_READ_TOKEN` | 仅团队私库 Contents 只读，按摘要读取指定 ZIP |
 | `PREVIEW_KEYSTORE_B64`、`PREVIEW_KEY_ALIAS` | 原 Preview 签名库与别名 |
 | `PREVIEW_STORE_PASSWORD`、`PREVIEW_KEY_PASSWORD` | 对应签名库和条目的口令 |
 | `SITE_HOST`、`SITE_KNOWN_HOSTS`、`SITE_KEY` | 站点、核验过的主机公钥和强制命令专用身份。OSS 凭据只在接收端使用 |
