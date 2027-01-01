@@ -5,6 +5,8 @@ import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -23,17 +25,20 @@ import cn.xjtu.launcher.design.components.LauncherOutlinedButton
 import cn.xjtu.launcher.design.*
 
 @Composable
-internal fun ChallengePanel(challenge: Challenge, busy: Boolean, answer: (String) -> Unit) {
+internal fun ChallengePanel(
+    challenge: Challenge, busy: Boolean, answer: (String) -> Unit, inline: Boolean = false,
+    input: MutableState<String> = remember(challenge) { mutableStateOf("") }
+) {
     val focus = LocalFocusManager.current
     LauncherCard {
-        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxWidth().padding(if (inline) 4.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val symbol = when (challenge.kind) {
                 "identity" -> Icons.Rounded.ManageAccounts
                 "captcha" -> Icons.Rounded.Image
                 else -> Icons.Rounded.Sms
             }
-            Box(Modifier.size(54.dp).skinPill(), contentAlignment = Alignment.Center) {
+            if (!inline) Box(Modifier.size(54.dp).skinPill(), contentAlignment = Alignment.Center) {
                 Icon(symbol, null, Modifier.size(28.dp), tint = LocalLook.current.accent)
             }
             when (challenge.kind) {
@@ -52,39 +57,51 @@ internal fun ChallengePanel(challenge: Challenge, busy: Boolean, answer: (String
                     }
                 }
                 "captcha", "sms" -> {
-                    var code by remember { mutableStateOf("") }
+                    var code by input
                     val sms = challenge.kind == "sms"
-                    if (!sms) {
-                        val bitmap = remember(challenge.image) {
-                            challenge.image?.let { encoded ->
-                                runCatching {
-                                    val bytes = Base64.decode(encoded, Base64.DEFAULT)
-                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                                    require(bounds.outWidth in 1..2048 && bounds.outHeight in 1..1024)
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                }.getOrNull()
-                            }
+                    val bitmap = if (sms) null else remember(challenge.image) {
+                        challenge.image?.let { encoded ->
+                            runCatching {
+                                require(encoded.length in 1..4_194_304)
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                require(bounds.outWidth in 1..2048 && bounds.outHeight in 1..1024)
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                            }.getOrNull()
                         }
-                        if (bitmap == null) {
-                            Text("无法显示图形验证码，请返回后重试。")
-                            return@Column
-                        }
+                    }
+                    if (!sms && bitmap == null) {
+                        Text("无法显示图形验证码，请返回后重试。")
+                        return@Column
+                    }
+                    if (!inline && bitmap != null) {
                         Image(bitmap, "图形验证码", Modifier.fillMaxWidth().height(84.dp))
                     }
-                    OutlinedTextField(
-                        code, { raw -> code = if (sms) raw.filter { it in '0'..'9' }.take(16) else raw },
-                        Modifier.fillMaxWidth(), shape = rowShape, label = { Text(if (sms) "短信验证码" else "图形验证码") },
-                        enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(
-                            keyboardType = if (sms) KeyboardType.NumberPassword else KeyboardType.Ascii,
-                            autoCorrectEnabled = false
+                    fun verify() {
+                        if (!busy && code.isNotBlank()) {
+                            focus.clearFocus()
+                            val value = code.trim()
+                            code = ""
+                            answer(value)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (inline && bitmap != null) {
+                            Image(bitmap, "图形验证码", Modifier.weight(.6f).height(56.dp))
+                        }
+                        OutlinedTextField(
+                            code, { raw -> code = if (sms) raw.filter { it in '0'..'9' }.take(16) else raw },
+                            Modifier.weight(1f), shape = rowShape, label = { Text(if (sms) "短信验证码" else "图形验证码") },
+                            enabled = !busy, singleLine = true, keyboardOptions = KeyboardOptions(
+                                keyboardType = if (sms) KeyboardType.NumberPassword else KeyboardType.Ascii,
+                                autoCorrectEnabled = false, imeAction = ImeAction.Done
+                            ), keyboardActions = KeyboardActions(onDone = { verify() })
                         )
-                    )
-                    LauncherButton({
-                        focus.clearFocus()
-                        answer(code.trim())
-                        code = ""
-                    }, Modifier.fillMaxWidth(), enabled = !busy && code.isNotBlank()) { Text("继续验证") }
+                        if (inline) LauncherButton(::verify, enabled = !busy && code.isNotBlank()) { Text("继续验证") }
+                    }
+                    if (!inline) LauncherButton(::verify, Modifier.fillMaxWidth(), enabled = !busy && code.isNotBlank()) { Text("继续验证") }
                 }
                 else -> Text("暂不支持该验证方式，请返回后重试。")
             }

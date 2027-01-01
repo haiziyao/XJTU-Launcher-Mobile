@@ -9,10 +9,19 @@ internal data class Shortcut(val id: String, val name: String, val icon: ImageVe
 
 internal val shortcutCatalog = with(Icons.Rounded) {
     val campus = listOf(Service.Library, Service.Wallet, Service.Grades, Service.Homework,
-        Service.Rooms, Service.Notices, Service.Exams, Service.Classes)
+        Service.Rooms, Service.Notices, Service.Exams, Service.Classes, Service.Selection)
     campus.map {
         val label = if (it == Service.Homework) "思源学堂" else it.label
-        Shortcut(label, label, it.icon, it.label + " " + it.scope)
+        val aliases = when (it) {
+            Service.Library -> "座位 空座 签到"
+            Service.Wallet -> "流水 消费 账单"
+            Service.Grades -> "绩点"
+            Service.Rooms -> "自习"
+            Service.Exams -> "考场"
+            Service.Classes -> "课程"
+            else -> ""
+        }
+        Shortcut(label, label, it.icon, "${it.label} ${it.scope} $aliases")
     } + listOf(
         Shortcut("社区","社区", Groups,"Welcome"),
         Shortcut("聊天室","聊天室", Forum,"Chat"),
@@ -21,7 +30,7 @@ internal val shortcutCatalog = with(Icons.Rounded) {
         Shortcut("外观与壁纸","外观与壁纸", Image,"背景 主题"),
         Shortcut("字体美化","字体美化", TextFields),
         Shortcut("个人头像","个人头像", PersonOutline),
-        Shortcut("账号管理","账号管理", ManageAccounts),
+        Shortcut("账号管理","账号管理", ManageAccounts, "登录"),
         Shortcut("检查更新","检查更新", SystemUpdate)
     )
 }

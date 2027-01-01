@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,7 +14,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = providers.gradleProperty("previewCode").orNull?.toInt() ?: 9
+        val preview = JsonSlurper().parse(rootProject.file("../dev-tools/release.json")) as Map<*, *>
+        versionCode = providers.gradleProperty("previewCode").orNull?.toInt() ?: preview["android"] as Int
         versionName = "0.1.0-preview.$versionCode"
         val url = providers.gradleProperty("updateUrl").getOrElse("https://xjtu-launcher.cn/mobile/preview/latest.json")
         require(url.all { it.code in 33..126 && it !in "\\\"" })
@@ -23,7 +26,32 @@ android {
     // Only a locally supplied, trusted build-time plugin. Public builds need no assets.
     providers.gradleProperty("seatPluginAssets").orNull?.let { directory ->
         require(file(directory).resolve("seat-plugin/index.html").isFile())
-        sourceSets["main"].assets.srcDir(file(directory))
+        val layoutScript = rootProject.file("preview/seat_layout.py")
+        val staged = layout.buildDirectory.dir("generated/seatAssets")
+        val stageSeatAssets = tasks.register<Sync>("stageSeatAssets") {
+            from(file(directory))
+            into(staged)
+            inputs.files(layoutScript, layoutScript.resolveSibling("seat_layout.css"))
+            doLast {
+                val plugin = staged.get().dir("seat-plugin").asFile
+                val process = ProcessBuilder("python3", layoutScript.path, plugin.path).inheritIO().start()
+                check(process.waitFor() == 0) { "Cannot stage seat layout" }
+            }
+        }
+        sourceSets["main"].assets.srcDir(staged)
+        tasks.named("preBuild") { dependsOn(stageSeatAssets) }
+    }
+    // Optional, prebuilt private viewer. Never copy the source tree or review fixtures.
+    val roomSource = providers.environmentVariable("LAUNCHER_ROOM_PLUGIN").orNull
+        ?.let { file(it) } ?: rootProject.file("../../XJTU-Launcher-Private/target/room-assets/room-plugin")
+    if (roomSource.resolve("index.html").isFile) {
+        val staged = layout.buildDirectory.dir("generated/roomAssets")
+        val stageRoomAssets = tasks.register<Sync>("stageRoomAssets") {
+            from(roomSource) { include("index.html"); into("room-plugin") }
+            into(staged)
+        }
+        sourceSets["main"].assets.srcDir(staged)
+        tasks.named("preBuild") { dependsOn(stageRoomAssets) }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

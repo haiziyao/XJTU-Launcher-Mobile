@@ -23,6 +23,8 @@ class PublishedUpdateTest {
         val update = requireNotNull(check(BuildConfig.VERSION_CODE - 1))
         assertEquals(BuildConfig.VERSION_CODE, update.code)
         assertEquals(BuildConfig.VERSION_NAME, update.name)
+        // Public previews can skip a local-only candidate (26 → 28).
+        if (update.code > 2) assertEquals(update, check(update.code - 2))
         assertNull(check(update.code))
         var bytes = 0L
         val hosts = mutableListOf<String>()

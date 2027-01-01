@@ -6,10 +6,42 @@
 
 ## 下载与使用
 
-- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 23 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.23-arm64.apk) · [更新与安装说明](docs/android-updates.md)
-- **iOS** 支持通过 Xcode 运行 SwiftUI 预览版，详见 [iPhone 构建与测试](docs/ios-preview.md)。
+- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 43 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk) · [更新与安装说明](docs/android-updates.md)
+- **iPhone 和 iPad** 支持 iOS / iPadOS 16 及以上。[下载 Preview 10 未签名 IPA](https://xjtu-launcher.cn/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa) · [应用源](https://xjtu-launcher.cn/mobile/ios/source.json) · [自签安装说明](https://xjtu-launcher.cn/ios/)。需自行签名后安装。
 
 Android 登录成功后会在设备上加密保存登录信息和最近六周课表。重启时先恢复课表，再重新认证。登录会话仅保留在进程内。
+
+### Android Preview 43 和 iOS Preview 10
+
+「我的课程」可按开课状态筛选，点进课程查看作业和资料，无需输入课程号。选课可按分类浏览，教材可从课表选课名查询。优化小屏布局和加载失败后的重试操作。
+
+### Android 使用教程与教室地图
+
+首次打开有新操作的页面时，手绘圈和箭头会指向相关控件。看过的提示保存在这台设备上，覆盖升级后只显示未读的新提示。在「我的 → 应用 → 使用教程」可搜索操作说明、查看已读状态，或选一个功能安排下次重看。
+
+「空闲教室」沿用兴庆校区原二维图，补上西二楼、东二楼等教学楼。点楼名查看房间和连续空闲时间，点房间看分节详情。楼上标的是教务系统列出的空闲教室间数，图书馆预约座位另查。
+
+## Android 首页与课表
+
+首页日历会短暂显示今天的安排，手动点日期可保持展开。在「我的 → 外观与壁纸」切换跟随系统、浅色和深色。想看纯黑底时关闭壁纸。
+
+Android 课表轻点空白时段默认按周添加，选「仅本次」可添加单日安排。长按进入多选，连续时段会并为一段。向下滚动可选第 11 节。在「本地修改」展开一组，可编辑组内的课程名称和地点或整组撤销。点周次里的「切换学期」查看校历已公布的其他学期，校历尚未同步时可按日期查看。
+
+## 找自习室
+
+进入「校园 → 空闲教室」查看当前可用的教室。Android 默认打开校区平面图，楼名从红到绿表示同一时段可用教室从少到多。点楼名，地图旁会列出该楼可用房号、起止时间和时长，点某个房号查看详情。点「校区概览」可直接回到全校区。先看五大节全部空闲的房间，再看连续可用时长。点「自习推荐」切换本楼和本校区，选择至少 2 小时、至少 4 小时或只看全天。本机课表有后续课程时，还能选「到下节课」。同等条件优先你选择的楼宇。
+
+房号详情展示五大节状态。兴庆校区分别标注中一楼、中二楼和中三楼，教务未注明属于哪一栋的共用目录记录保留在「教室列表」。目录缺失、正在查、查询失败和无空闲分别显示。时长按教务排课估算，只有前后大节都空闲才计入课间和午休。遇到待查的节次就停止累计。Android 不展示推测的室内位置。是否实际开放请以现场为准。
+
+## 选课与预排
+
+本科生登录后打开「校园 → 教务 → 选课」，也可在首页添加「选课」快捷方式。按课名、教师、课程号或拼音搜索，点「还缺的」查看培养方案中尚未完成的课。切换学期可查看历年教学班，选择「完整课程库」可查课程资料。清单先显示，第一轮预选人数按需更新。
+
+**预排只保存在本机。** 日历按每门课的第一志愿检查上课时间冲突。正式选退课仍需在学校系统操作。详见[选课使用说明与数据范围](docs/course-selection.md)。
+
+## 参与开发
+
+先读[开发者工具与发版手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)）。协作者可创建 `dev-0.2.1` 等版本分支、向版本分支提 PR，或直接推送 `dev`。发版前更新 `dev-tools/release.json` 并运行 `python3 dev-tools/release.py sync`。从 `dev` 提 PR 到 `main`，由 Owner 直接合并，或由协作者在 Owner 批准后合并。
 
 ## 源码与构建
 
@@ -19,7 +51,18 @@ Android 登录成功后会在设备上加密保存登录信息和最近六周课
 | [ios/](ios/) | SwiftUI、UniFFI、Xcode 工程 | [模拟器与打包](docs/ios-preview.md) |
 | [rust/](rust/) | 两端共享的校园查询、课表缓存与 Charon 服务 | [课表实现](rust/src/timetable.rs) · [离线测试](rust/src/timetable/tests.rs) |
 
-构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.2.0`。公开仓库和 GitHub Actions 构建均不含图书馆地图资源。地图由本地打包时单独提供，部分预约和换座功能还依赖本地 Core 补丁。直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
+空闲教室的地图为可选的本地资源。Android 构建和 iOS 的 `prepare-map.py` 会检查同级 `XJTU-Launcher-Private/target/room-assets/room-plugin/index.html`，也可将环境变量 `LAUNCHER_ROOM_PLUGIN` 指向含 `index.html` 的可信目录。资源缺失时仍可用原生列表查询教室。两端均通过已登录的校园会话读取教务排课，无法获取实时在场人数。
+
+构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.3.0`。公开仓库和普通 CI 均不含图书馆和空闲教室地图。授权的本地打包与受保护的发布任务从团队私有仓库单独取得核验过的资源包。移动端使用同级 Olympus 的 Login Core 源码，包含图书馆 L06、校园卡扫码消费、跨学期校历和社区目录超时修复。全新检出 Olympus 提交 `1e466541bf452833587a37e8be8381ff109df4ad` 后，在移动端仓库运行以下命令。已有本地修改的工作区先检查差异，只应用尚未包含的补丁。
+
+```sh
+git -C ../xjtu-olympus apply "$PWD/rust/login-core-l06.patch"
+git -C ../xjtu-olympus apply "$PWD/rust/login-core-wallet.patch"
+git -C ../xjtu-olympus apply "$PWD/rust/login-core-calendar.patch"
+git -C ../xjtu-olympus apply "$PWD/rust/charon-transport/openlife-catalog.patch"
+```
+
+直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
 
 开发和测试请使用合成数据，避免提交凭据、签名文件、真实校园响应或个人信息。新增功能请遵循[错误提示、错误码与授权上报约定](docs/error-reporting.md)。
 
@@ -28,6 +71,7 @@ Android 登录成功后会在设备上加密保存登录信息和最近六周课
 | 想了解什么 | 从哪里开始 |
 | --- | --- |
 | 应用图标 | [iOS 原图（1024 × 1024）](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png) · [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) / [背景](android/app/src/main/res/drawable/launcher_paper.xml)） |
+| 本轮修复与后续排期 | [25 条反馈逐项核查](docs/preview-29-feedback-plan.md) · [阅读版](docs/preview-29-feedback-plan.html) |
 | 新会话接手、已定事项与下一步 | [开发交接](docs/handoff.md) |
 | 原生客户端、Rust 核心与校园服务如何协作 | [架构与接口边界](docs/architecture.md) |
 | 评审稿与真实功能对应情况 | [56 个页面与状态核对](docs/mobile-coverage.md) |

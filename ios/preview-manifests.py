@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 BASE = 'https://xjtu-launcher.cn/mobile/ios/'
 ICON = Path(__file__).parent / 'Assets.xcassets/AppIcon.appiconset/Launcher.png'
-NOTES = '同步 Android 预览版 16 的座位状态与重查、跨楼层搜索、Markdown 编辑器、考试日期和首页季节图。离线空座为示例，不会提交预约。未签名 IPA，需自行签名后安装，暂未通过真机校园账号验证。'
+NOTES = json.loads((Path(__file__).resolve().parents[1] / 'dev-tools/release.json').read_text())['notes'] + '未签名 IPA，需自行签名后安装。'
 
 
 def generate(ipa, output, notes):

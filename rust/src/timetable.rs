@@ -1,6 +1,6 @@
 //! One timetable handle per signed-in account and academic identity.
 
-use chrono::{DateTime, Datelike, Days, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, Datelike, Days, NaiveDate, NaiveDateTime, TimeDelta, Utc};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 use xjtu_login_core::{
@@ -10,10 +10,13 @@ use xjtu_login_core::{
 
 /// Convert the device's instant to a campus date regardless of its time zone.
 pub fn campus_date(instant: DateTime<Utc>) -> Result<NaiveDate, Error> {
+    campus_time(instant).map(|time| time.date())
+}
+
+pub(crate) fn campus_time(instant: DateTime<Utc>) -> Result<NaiveDateTime, Error> {
     instant
         .naive_utc()
         .checked_add_signed(TimeDelta::hours(8))
-        .map(|t| t.date())
         .ok_or(Error::InvalidDate)
 }
 
@@ -137,9 +140,15 @@ pub(crate) fn normalize(rows: Vec<Class>, range: DateRange) -> Result<Vec<Lesson
     Ok(lessons)
 }
 
+struct CachedWeek {
+    schedule: Schedule,
+    // An attempted refresh makes the old copy suitable for offline display only.
+    reusable: bool,
+}
+
 struct Session {
     services: Services,
-    cache: VecDeque<Schedule>,
+    cache: VecDeque<CachedWeek>,
     // Dropping a cancelled future releases the strong reference immediately.
     pending: HashMap<NaiveDate, Weak<()>>,
 }
@@ -162,20 +171,47 @@ impl Timetable {
     }
 
     pub fn cached(&self, date: NaiveDate) -> Result<Option<Schedule>, Error> {
+        self.lookup(date, |_| true)
+    }
+
+    #[cfg(any(feature = "live-services", test))]
+    pub(crate) fn recent(
+        &self,
+        date: NaiveDate,
+        now: DateTime<Utc>,
+    ) -> Result<Option<Schedule>, Error> {
+        self.lookup(date, |entry| {
+            let age = now.signed_duration_since(entry.schedule.fetched_at);
+            entry.reusable && (TimeDelta::zero()..TimeDelta::seconds(30)).contains(&age)
+        })
+    }
+
+    fn lookup(
+        &self,
+        date: NaiveDate,
+        accept: impl FnOnce(&CachedWeek) -> bool,
+    ) -> Result<Option<Schedule>, Error> {
         let week = Week::containing(date)?;
         let guard = self.0.lock().expect("timetable lock poisoned");
         let session = guard.as_ref().ok_or(Error::Superseded)?;
-        Ok(session.cache.iter().find(|s| s.week == week).cloned())
+        Ok(session
+            .cache
+            .iter()
+            .find(|s| s.schedule.week == week)
+            .filter(|entry| accept(entry))
+            .map(|entry| entry.schedule.clone()))
     }
 
     pub async fn refresh(&self, date: NaiveDate) -> Result<Query, Error> {
         self.load(date, |services, range| async move {
-            services.timetable().classes(range).await
+            services.timetable().classes_with_calendar(range).await
         })
         .await
     }
 
-    async fn load<F: Future<Output = service::Result<Vec<Class>>>>(
+    async fn load<
+        F: Future<Output = service::Result<(Vec<Class>, Vec<(NaiveDate, NaiveDate)>)>>,
+    >(
         &self,
         date: NaiveDate,
         fetch: impl FnOnce(Services, DateRange) -> F,
@@ -187,6 +223,9 @@ impl Timetable {
             let mut guard = self.0.lock().expect("timetable lock poisoned");
             let session = guard.as_mut().ok_or(Error::Superseded)?;
             session.pending.retain(|_, weak| weak.strong_count() > 0);
+            if let Some(entry) = session.cache.iter_mut().find(|s| s.schedule.week == week) {
+                entry.reusable = false;
+            }
             session.pending.insert(week.monday, Arc::downgrade(&ticket));
             session.services.clone()
         };
@@ -194,7 +233,7 @@ impl Timetable {
         let result = fetch(services, range)
             .await
             .map_err(Error::from_classes)
-            .and_then(|rows| normalize(rows, range));
+            .and_then(|(rows, terms)| Ok((normalize(rows, range)?, terms)));
 
         // Commit and check ownership under one lock. A late failure must not remove a newer ticket.
         let mut guard = self.0.lock().expect("timetable lock poisoned");
@@ -208,25 +247,26 @@ impl Timetable {
         }
         session.pending.remove(&week.monday);
         match result {
-            Ok(lessons) => {
+            Ok((lessons, terms)) => {
                 let schedule = Schedule {
                     week,
-                    // Core 0.2.0 does not expose semester boundaries. Never infer them from lessons.
-                    terms: Vec::new(),
+                    terms,
                     lessons,
                     fetched_at: Utc::now(),
                 };
-                session.cache.retain(|s| s.week != week);
-                session.cache.push_front(schedule.clone());
+                session.cache.retain(|s| s.schedule.week != week);
+                session.cache.push_front(CachedWeek {
+                    schedule: schedule.clone(),
+                    reusable: true,
+                });
                 session.cache.truncate(6);
                 Ok(Query::Fresh(schedule))
             }
             Err(error @ (Error::Network | Error::EntryUnavailable)) => session
                 .cache
                 .iter()
-                .find(|s| s.week == week)
-                .cloned()
-                .map(Query::Offline)
+                .find(|s| s.schedule.week == week)
+                .map(|s| Query::Offline(s.schedule.clone()))
                 .ok_or(error),
             Err(error) => Err(error),
         }

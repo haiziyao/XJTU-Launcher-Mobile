@@ -29,7 +29,7 @@ fn class(d: u32, start: u8, name: &str) -> Class {
 async fn seed(t: &Timetable, date: u32) -> Schedule {
     let Query::Fresh(s) = t
         .load(day(date), |_, _| async move {
-            Ok(vec![class(date, 1, "高等数学")])
+            Ok((vec![class(date, 1, "高等数学")], vec![(day(1), day(30))]))
         })
         .await
         .unwrap()
@@ -57,19 +57,23 @@ async fn consumes_expanded_dates_including_sunday_without_inventing_week_two() {
             .load(day(d + 6), |_, range| async move {
                 assert!(range.contains(day(d)) && range.contains(day(d + 6)));
                 assert!(!range.contains(day(d - 1)) && !range.contains(day(d + 7)));
-                Ok(vec![
-                    class(21, 3, "计算机网络"),
-                    class(7, 3, "计算机网络"),
-                    class(13, 1, "英语"),
-                    class(7, 1, "高等数学"),
-                    class(21, 1, "高等数学"),
-                ])
+                Ok((
+                    vec![
+                        class(21, 3, "计算机网络"),
+                        class(7, 3, "计算机网络"),
+                        class(13, 1, "英语"),
+                        class(7, 1, "高等数学"),
+                        class(21, 1, "高等数学"),
+                    ],
+                    vec![(day(1), day(30))],
+                ))
             })
             .await
             .unwrap()
         else {
             panic!()
         };
+        assert_eq!(s.terms, vec![(day(1), day(30))]);
         if d == 14 {
             assert!(s.lessons.is_empty());
             continue;
@@ -83,6 +87,31 @@ async fn consumes_expanded_dates_including_sunday_without_inventing_week_two() {
             assert_eq!(s.lessons[2].date, day(13))
         }
     }
+}
+
+#[tokio::test]
+async fn empty_week_keeps_the_published_calendar_offline_without_loading_next_term() {
+    let t = client("alpha");
+    let next = NaiveDate::from_ymd_opt(2027, 2, 24).unwrap();
+    let terms = vec![(day(2), day(30)), (next, next + Days::new(100))];
+    let Query::Fresh(saved) = t
+        .load(day(7), |_, range| {
+            assert!(!range.contains(next));
+            async { Ok((vec![], terms.clone())) }
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("expected an empty teaching week")
+    };
+    assert!(saved.lessons.is_empty());
+    assert_eq!(saved.terms, terms);
+    assert_eq!(t.cached(next), Ok(None));
+    assert_eq!(
+        t.load(day(7), |_, _| async { Err(RequestError::Transport.into()) })
+            .await,
+        Ok(Query::Offline(saved))
+    );
 }
 
 #[tokio::test]
@@ -101,6 +130,43 @@ async fn offline_cache_is_scoped_to_handle_and_week() {
     assert_eq!(
         client("beta").load(day(7), offline).await,
         Err(Error::Network)
+    );
+}
+
+#[tokio::test]
+async fn failed_or_cancelled_refresh_leaves_an_offline_copy_only() {
+    let t = client("alpha");
+    let other = seed(&t, 14).await;
+    let saved = seed(&t, 7).await;
+    let at = saved.fetched_at;
+    assert_eq!(t.recent(day(7), at), Ok(Some(saved.clone())));
+    let offline = |_: Services, _: DateRange| async { Err(RequestError::Transport.into()) };
+    assert_eq!(
+        t.load(day(7), offline).await,
+        Ok(Query::Offline(saved.clone()))
+    );
+    assert_eq!(t.cached(day(7)), Ok(Some(saved)));
+    assert_eq!(t.recent(day(7), at), Ok(None));
+    assert_eq!(t.recent(day(14), other.fetched_at), Ok(Some(other)));
+
+    let next = seed(&t, 7).await;
+    let (send, pending) = paused(&t).await;
+    drop(pending);
+    assert!(send.send(()).is_err());
+    assert_eq!(t.recent(day(7), next.fetched_at), Ok(None));
+    assert_eq!(t.cached(day(7)), Ok(Some(next)));
+}
+
+#[tokio::test]
+async fn recent_requires_nonnegative_age_under_thirty_seconds() {
+    let t = client("alpha");
+    let saved = seed(&t, 7).await;
+    let at = saved.fetched_at;
+    assert_eq!(t.recent(day(7), at - TimeDelta::milliseconds(1)), Ok(None));
+    assert_eq!(t.recent(day(7), at + TimeDelta::seconds(30)), Ok(None));
+    assert_eq!(
+        t.recent(day(7), at + TimeDelta::milliseconds(29999)),
+        Ok(Some(saved))
     );
 }
 
@@ -129,12 +195,18 @@ async fn failures_are_not_empty_weeks_and_do_not_overwrite_cache() {
         );
     }
     assert_eq!(
-        t.load(day(7), |_, _| async { Ok(vec![class(7, 0, "invalid")]) })
-            .await,
+        t.load(day(7), |_, _| async {
+            Ok((vec![class(7, 0, "invalid")], vec![(day(1), day(30))]))
+        })
+        .await,
         Err(Error::Parse)
     );
     assert_eq!(t.cached(day(7)).unwrap(), Some(saved));
-    t.load(day(7), |_, _| async { Ok(vec![]) }).await.unwrap();
+    t.load(day(7), |_, _| async {
+        Ok((vec![], vec![(day(1), day(30))]))
+    })
+    .await
+    .unwrap();
     assert!(t.cached(day(7)).unwrap().unwrap().lessons.is_empty());
 }
 
@@ -148,7 +220,7 @@ async fn paused(
     let (tx, rx) = oneshot::channel();
     let mut pending = Box::pin(t.load(day(7), |_, _| async move {
         rx.await.unwrap();
-        Ok(vec![class(7, 3, "旧结果")])
+        Ok((vec![class(7, 3, "旧结果")], vec![(day(1), day(30))]))
     }));
     tokio::select! {
         biased;
@@ -201,7 +273,11 @@ async fn cache_keeps_six_distinct_successful_weeks_and_close_clears_access() {
     let t = client("alpha");
     for i in 0..7 {
         let monday = day(7) + Days::new(i * 7);
-        t.load(monday, |_, _| async { Ok(vec![]) }).await.unwrap();
+        t.load(monday, |_, _| async {
+            Ok((vec![], vec![(day(1), day(30))]))
+        })
+        .await
+        .unwrap();
     }
     assert!(t.cached(day(7)).unwrap().is_none());
     assert!(t.cached(day(14)).unwrap().is_some());

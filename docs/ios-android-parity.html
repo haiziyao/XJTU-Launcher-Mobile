@@ -1,0 +1,220 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iOS 与 Android 日常体验对照</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:34px}body{margin:0;color:#273951;background:white;font:16px/1.85 -apple-system,"PingFang SC",sans-serif;letter-spacing:.016em}
+main{max-width:1100px;margin:auto;display:grid;grid-template-columns:224px minmax(0,740px);gap:68px;padding:64px 32px 110px}
+nav{position:sticky;top:60px;align-self:start;font-size:14px;line-height:1.6}
+nav b,.meta{font-size:13px;letter-spacing:.08em;color:#75859b;font-weight:500}
+nav b{display:block;margin-bottom:18px}nav a{display:block;text-decoration:none;color:#63738b;border-left:2px solid #edf0f5;padding:9px 0 9px 16px}nav a.on,nav a:hover{color:#176bea;border-color:#176bea}
+article{min-width:0}.meta{display:flex;align-items:center;gap:13px}.meta span{color:#176bea;font-weight:600}.meta i{background:#a5b5c8;border-radius:50%;width:3px;height:3px}
+h1,h2,h3{color:#172942;line-height:1.4;font-weight:650;letter-spacing:-.025em}
+h1{font-size:34px;margin:13px 0 19px}h2{font-size:23px;margin:42px 0 14px}h2:before{content:"#";font:600 .85em Menlo,monospace;color:#6298f7;margin-right:10px}h3{font-size:18px;margin:26px 0 9px}
+p{margin:12px 0}strong{color:#135fc9;font-weight:600}blockquote{border-left:3px solid #2776ed;border-radius:2px 12px 12px 2px;margin:22px 0;padding:14px 20px;background:#edf5ff;color:#314f75}blockquote p{margin:0}.warn{background:#fff6e9;border-color:#d98423;color:#704423}.warn strong{color:#a4510c}
+.scroll{overflow:auto;border:1px solid #dfe7f1;border-radius:12px;margin:21px 0 18px}table{border-collapse:collapse;width:100%;font-size:15px;letter-spacing:0;line-height:1.6;font-variant-numeric:tabular-nums}th,td{padding:11px 17px;text-align:left}th{background:#edf5ff;color:#175db9;font-weight:600}td{border-top:1px solid #e6edf5}tr:hover td{background:#f7faff}
+mark{background:none;font-weight:600;color:#165cbd;text-decoration:underline 6px #ffecab;text-underline-offset:-3px;text-decoration-skip-ink:none}
+code{font:14px/1.75 Menlo,monospace}p code{color:#175eb9;background:#edf5ff;border-radius:5px;padding:2px 5px}pre{overflow:auto;margin:16px 0 24px;padding:19px 22px;background:#f5f7fb;border-radius:13px;line-height:1.5}.k,.kr,.kv{color:#135ed5}.o,.mi,.err{color:#ad4e21}.codehilite{position:relative}.codehilite:before{content:attr(data-lang);position:absolute;right:15px;top:9px;color:#75859b;font:11px Menlo}ul{padding-left:22px}li{margin:10px 0}li::marker{color:#4083df}
+@media(max-width:980px){nav{display:none}main{display:block;max-width:804px;padding:36px 24px 72px}}@media(max-width:600px){main{padding:26px 18px 50px}h1{font-size:27px}h2{font-size:20px;margin-top:32px}th,td{padding:9px 8px;font-size:13px}th{white-space:nowrap}blockquote{padding:12px 14px}pre{padding:28px 14px 14px}}@media print{nav{display:none}main{display:block;padding:0}pre,table,blockquote{break-inside:avoid}h2,h3{break-after:avoid}}
+
+.note{display:block;margin:16px 0;padding:10px 14px;background:#f6f9fd;color:#536983;font-size:14px}.note small{display:block;color:#536983;font-weight:600}
+@media screen and (min-width:1120px){
+ main{max-width:1480px;display:grid;grid-template-columns:minmax(0,1fr) min(740px,56vw) minmax(0,1fr);gap:clamp(36px,5.6vw,105px);padding-inline:36px}
+ nav{grid-column:1;width:100%;max-width:218px;justify-self:end}
+ article{grid-column:2;position:relative}
+ .note{display:block;margin:0;padding:0;background:none;position:absolute;left:calc(100% + clamp(36px,5.6vw,105px));width:min(213px,calc(16.4vw - 36px));font-size:14px;line-height:1.7;color:#62758d;letter-spacing:.01em}
+ .note small{display:flex;align-items:center;gap:10px;color:#6d819c;font-size:13px;letter-spacing:.06em;font-weight:500;margin-bottom:13px}
+ .note small:after{content:"";flex:1;height:1px;background:#e1e8f1}
+ .note b{display:block;color:#304664;font-weight:600;margin-bottom:5px}
+ .note a{color:#2766bf;text-decoration:none}.note a:hover{text-decoration:underline}
+
+}
+@media screen and (max-width:1119px){main{display:block;max-width:812px;padding-inline:28px}nav{display:none}}
+@media screen and (max-width:600px){main{padding-inline:18px}}
+body{overflow-wrap:anywhere}nav{max-height:calc(100vh - 90px);overflow:auto}
+.note p{margin:4px 0}.note strong{color:#304664}
+.note .row{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.row b{font-variant-numeric:tabular-nums}
+.bar{height:6px;background:#508af2;border-radius:4px;margin:5px 0 12px}
+.bar.extra{background:linear-gradient(to right,#508af2 var(--base),#e9ab5d var(--base))}
+.callout{--ink:#165db7;--tint:#edf5ff;--line:#3178de;color:#283e59;background:var(--tint);border-color:var(--line)}
+.callout .label,.callout strong{color:var(--ink)}.label{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;margin-bottom:4px}
+.label span{border:1.5px solid currentColor;border-radius:50%;width:17px;height:17px;font:600 13px/15px system-ui;text-align:center}
+.tip{--ink:#08765e;--tint:#eaf9f3;--line:#139878}
+.warning{--ink:#994607;--tint:#fff5e6;--line:#dc8222}
+.danger{--ink:#aa293d;--tint:#fff1f1;--line:#d04854}
+.important{--ink:#6445af;--tint:#f4f1ff;--line:#8060ce}
+blockquote p+p{margin-top:9px}
+article img{display:block;max-width:100%;height:auto;margin:18px auto}
+figure{margin:22px 0}figure .diagram{border:1px solid #dfe7f1;padding:16px;border-radius:12px;overflow:auto}
+.diagram img{margin:auto;max-width:none}.diagram pre{margin:0;background:white;padding:0;font:14px/1.36 Menlo,"PingFang SC",monospace;letter-spacing:0;white-space:pre}
+figcaption{color:#63738b;text-align:center;font-size:13px;margin-top:6px}
+pre,code{letter-spacing:0}.codehilite pre{padding-top:30px}.s,.s1,.s2{color:#07735c}.c,.c1{color:#66758a}.nf,.nc{color:#6c4db6}
+@media print{nav{display:none}main{display:block}article .note{position:static;margin:10px 0;width:100%}.diagram img{max-width:100%}figure,.callout{break-inside:avoid}}
+.diagram img{max-width:100%;cursor:zoom-in}
+.diagram img:focus-visible{outline:2px solid #176bea}
+dialog{padding:0;border:0;border-radius:14px;max-width:94vw;max-height:92vh;overflow:auto}
+dialog::backdrop{background:#162b47a8}
+dialog img{display:block;margin:20px;max-width:none;cursor:zoom-out}
+dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background:#edf5ff;color:#15569f;padding:6px 12px;border-radius:8px;cursor:pointer}
+@media print{dialog{display:none}}
+</style></head><body><main><nav aria-label="文章目录"><b>文章目录</b><a href="#s1">1. 先分清安装包与开发版</a><a href="#s2">2. 首页与课表的状态变化</a><a href="#s3">3. 图书馆从找座到核对</a><a href="#s4">4. 通过的检查和仍需真机验证的部分</a></nav><article><div class="meta"><span>双端体验</span><i></i>Launcher</div><h1>iOS 与 Android 日常体验对照</h1>
+<p>2026 年 12 月 26 日 · Android Preview 26 · iOS 本地开发版</p>
+<p><strong>今天始终用深色，查看其他日期用浅色，翻月不再默认选中同号日期。</strong> 五个主入口、常用操作及动效以 Android Preview 24 和已确认的第 40 版对照稿为准。两端日历按第 32 版修复，Android 已发布 <a href="https://xjtu-launcher.cn/android/">Preview 26</a>。模拟器使用合成数据，未登录学校账号。</p>
+<h2 id="s1">1. 先分清安装包与开发版</h2>
+<aside class="note"><small>版本口径</small>
+<p>两端独立编号。归档的 iOS Preview 3 对应较早的地图版本，当前 iOS 工作区已有后续开发。工程仍使用构建号 3。</p>
+</aside>
+<p>本机归档的 Android Preview 24 与 iOS Preview 3 分别通过清单摘要校验。两份归档都有 21 个地图文件，实际有 6 个文件内容不同。开发版已改用经校验的 Android 24 地图，与 Preview 26 的 21 个地图文件逐字节一致。<mark>这次没有生成或发布新的 IPA。</mark></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>页面</th>
+<th>iOS 开发版行为</th>
+<th>本地核对方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首页</td>
+<td>日程气泡、组件选择、快捷排序</td>
+<td>翻月、取消修改、增删入口</td>
+</tr>
+<tr>
+<td>课表</td>
+<td>滑动、选周、周末展开、本机修改</td>
+<td>双向滑动、跳周、加课</td>
+</tr>
+<tr>
+<td>社区</td>
+<td>频道、文章、收藏，标明离线示例</td>
+<td>打开入口、返回、核对编辑器</td>
+</tr>
+<tr>
+<td>校园</td>
+<td>分类、搜索、详情、附件与办理预览</td>
+<td>目录解析、分类与登录提示</td>
+</tr>
+<tr>
+<td>我的</td>
+<td>季节、颜色、图片裁剪、字体与反馈</td>
+<td>编辑主题、拒绝授权、清单测试</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s2">2. 首页与课表的状态变化</h2>
+<h3>2.1 空列表和刷新失败</h3>
+<aside class="note"><small>数据一致性</small>
+<p>离线测试在同一内存会话依次提供失败、空结果、有效记录和刷新失败。账号退出时清理该会话的日程和状态。</p>
+</aside>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th>原工作区表现</th>
+<th>开发版表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首次查询作业失败</td>
+<td>看起来没有作业</td>
+<td>标明作业未同步</td>
+</tr>
+<tr>
+<td>成功返回零条</td>
+<td>显示空列表</td>
+<td>正常显示空列表，清除失败提示</td>
+</tr>
+<tr>
+<td>已有一条作业，刷新失败</td>
+<td>旧数据看起来仍是最新结果</td>
+<td>保留一条旧记录并标明未同步</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.2 跨月、跨周和返回</h3>
+<p>以 2026 年 12 月 26 日为例，日期按上海时区计算。浏览月份与课表选中日分别保存，翻月不请求新一周的课表。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>日历显示</th>
+<th>任务卡</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>点「今天」或 26 日</td>
+<td>26 日保持深色</td>
+<td>显示 26 日的日程，没有内容时提示当天暂无安排</td>
+</tr>
+<tr>
+<td>点 2 日</td>
+<td>26 日仍为深色，2 日为浅色</td>
+<td>只显示 2 日的内容</td>
+</tr>
+<tr>
+<td>翻到次年 1 月</td>
+<td>1 月 26 日无标记</td>
+<td>收起</td>
+</tr>
+<tr>
+<td>去其他页面再回首页</td>
+<td>恢复 12 月 26 日</td>
+<td>保持收起</td>
+</tr>
+</tbody>
+</table></div>
+<p>Android Preview 25 绘制尖角时误关了卡片。Preview 26 已在 Android 15 模拟器上验证，点日期后卡片持续显示，点空白处或按返回键收起。</p>
+<p>微课表弹窗只列当前节次的课程，进入周课表后可连续滑动切周。点击周次打开四列五行的选择面板，可以跳周或回到本周。切回首页回到今天。</p>
+<h3>2.3 按压与转场</h3>
+<p>五栏共用主题色和季节图案。触点波纹扩散 300 毫秒，按下缩放 90 毫秒，松开以弹簧复位，波纹淡出 190 毫秒。底部选中项随页面移动，首页组件横向切换。系统开启「减弱动态效果」时减少位移和缩放。这些是实现参数，真机帧率仍待测量。</p>
+<h2 id="s3">3. 图书馆从找座到核对</h2>
+<p>地图和列表共用同一登录会话的请求队列。内置地图保留选座人数与偏好，签到开关单独保存在本机。扫码仅识别指定格式的座位码，无法使用相机时可以在地图中输入座号。</p>
+<ol>
+<li>输入完整座号或扫码，查找楼层和分区。地图仅发起查询或预览。</li>
+<li>原生端核对预览中的座号、操作类型和临时凭据。已有预约时可转入换座预览。放弃预览不提交。</li>
+<li>确认后按学校返回的预约记录展示结果。取消、暂离、返回等入口按记录开放。结果不明时引导先查记录，禁止自动重发确认。</li>
+</ol>
+<blockquote class="callout warning"><div class="label"><span aria-hidden="true">!</span>预约与签到分开判断</div>
+<p>仅当已打开自动签到、本人在本次确认中勾选已到馆、预约成功且学校允许签到时，才准备签到。签到前后都核对阅览室和座号。未核实签到不影响已确认的预约结果。</p>
+</blockquote>
+<h2 id="s4">4. 通过的检查和仍需真机验证的部分</h2>
+<ul>
+<li><strong>共享数据与构建。</strong> Swift 调用本机构建的 Rust 目录，解析 71 项查询、16 项需确认的操作。两种 ARM64 目标完成编译链接，未签名 iPhone Release 构建核对了地图、许可证、四季资源、相机用途说明及 OpenLife 编辑器。</li>
+<li><strong>离线回归。</strong> 宿主测试覆盖模拟登录与二次验证、六周缓存、日程、预约和反馈。模拟器检查日历、组件、课表、外观、校园分类、2D 与 3D 地图、重启保留偏好和跨层选座。反馈使用内存发送器，未向官网提交记录。</li>
+<li><strong>仍待验证。</strong> 目录可读取不代表每项服务在线可用。<a href="handoff.md">交接记录</a>列出了评教、学籍、体育等接口的既有异常。真机登录、换网与钥匙串恢复、相机识别、实际预约与签到、投稿、覆盖安装和帧率尚未验证。系统权限、安装方式和安全区沿用 iOS 平台行为。</li>
+</ul>
+<p>复核时可从 <a href="ios-preview.md">iOS 预览说明</a>、<a href="../ios/App/Home.swift">日历与微课表</a>、<a href="../ios/App/CampusData.swift">日程同步</a>、<a href="../ios/App/SeatMapView.swift">地图回调</a>、<a href="../ios/App/SessionLibrary.swift">预约队列</a> 和 <a href="error-reporting.md">错误反馈</a> 进入。Android 参照 <a href="../android/app/src/main/java/cn/xjtu/launcher/feature/home/HomeWidgets.kt">首页组件</a>、<a href="../android/app/src/main/java/cn/xjtu/launcher/design/PressFeedback.kt">按压反馈</a> 与 <a href="../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryReview.kt">预约确认</a>。</p>
+</article></main><script>const links=[...document.querySelectorAll('nav a')],heads=[...document.querySelectorAll('article h2')];
+function track(){
+ let i=0;
+ heads.forEach((h,j)=>{if(h.getBoundingClientRect().top<140)i=j});
+ if(scrollY>0 && innerHeight+scrollY>=document.documentElement.scrollHeight-2)i=heads.length-1;
+ links.forEach((a,j)=>a.classList.toggle('on',i===j));
+}
+function layout(){
+ let end=-Infinity;
+ for(const a of document.querySelectorAll('.note')){
+  a.style.transform='';
+  if(getComputedStyle(a).position!=='absolute')continue;
+  const rect=a.getBoundingClientRect(), dy=Math.max(0,end+24-rect.top);
+  a.style.transform='translateY('+dy+'px)';
+  end=rect.bottom+dy;
+ }
+ track();
+}
+addEventListener('resize',layout);addEventListener('load',layout);
+addEventListener('scroll',track,{passive:true});document.fonts.ready.then(layout);layout();
+const viewer=document.createElement('dialog');
+const closeBtn=document.createElement('button');
+closeBtn.textContent='关闭';viewer.append(closeBtn);document.body.append(viewer);
+viewer.onclick=()=>viewer.close();
+for(const img of document.querySelectorAll('.diagram img')){
+ img.tabIndex=0;img.setAttribute('role','button');img.title='放大查看';
+ img.setAttribute('aria-label','放大查看'+img.alt);
+ img.onclick=()=>{
+  const full=new Image();full.src=img.src;full.alt=img.alt;
+  full.width=Math.max(img.naturalWidth,Math.round(img.clientWidth*1.4));
+  viewer.replaceChildren(closeBtn,full);viewer.showModal();viewer.scrollTo(0,0);
+ };
+ img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}};
+}
+</script></body></html>

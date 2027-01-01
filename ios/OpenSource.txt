@@ -1,0 +1,319 @@
+XJTU Launcher · iOS
+随附组件的版本与许可声明。部分组件允许从多种许可中选择。
+
+Rust 原生依赖
+
+〔Apache-2.0〕
+sync_wrapper v1.0.3
+
+〔Apache-2.0 AND ISC〕
+ring v0.17.14
+
+〔Apache-2.0 OR BSL-1.0〕
+ryu v1.0.23
+
+〔Apache-2.0 OR ISC OR MIT〕
+hyper-rustls v0.27.11
+rustls v0.23.49
+
+〔Apache-2.0 OR MIT〕
+atomic-waker v1.1.2
+base64ct v1.8.3
+const-oid v0.9.6
+der v0.7.10
+equivalent v1.0.3
+fastrand v2.5.0
+idna_adapter v1.2.2
+indexmap v2.15.0
+pem-rfc7468 v0.7.0
+pin-project-lite v0.2.19
+pkcs1 v0.7.5
+pkcs8 v0.10.2
+signature v2.2.0
+spki v0.7.3
+utf8_iter v1.1.0
+utf_types v1.0.0
+zeroize v1.9.2
+
+〔Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT〕
+rustix v1.1.6
+
+〔Apache-2.0/MIT〕
+fxhash v0.2.1
+
+〔BSD-2-Clause OR Apache-2.0 OR MIT〕
+zerocopy v0.8.66
+
+〔BSD-3-Clause〕
+subtle v2.6.1
+
+〔CDLA-Permissive-2.0〕
+webpki-roots v1.0.12
+
+〔ISC〕
+ego-tree v0.10.0
+rustls-webpki v0.103.17
+scraper v0.24.0
+untrusted v0.9.0
+
+〔LicenseRef-MITNC-1.0〕
+proto v0.1.0
+xjtu-charon-core v0.1.0
+xjtu-login-core v0.3.0
+
+〔MIT〕
+axum v0.8.9
+axum-core v0.5.6
+bytes v1.12.2
+cargo_metadata v0.23.1
+derive_more v2.1.1
+generic-array v0.14.7
+http-body v1.1.0
+http-body-util v0.1.5
+hyper v1.13.1
+hyper-util v0.1.22
+libm v0.2.16
+mio v1.2.6
+new_debug_unreachable v1.0.6
+nutype v0.8.1
+phf v0.11.3
+phf_shared v0.11.3
+precomputed-hash v0.1.1
+slab v0.4.12
+spin v0.9.9
+tokio v1.55.0
+tokio-util v0.7.20
+tower v0.5.3
+tower-http v0.6.11
+tower-layer v0.3.3
+tower-service v0.3.3
+tracing v0.1.45
+tracing-core v0.1.37
+try-lock v0.2.5
+want v0.3.2
+zmij v1.0.23
+
+〔MIT / Apache-2.0〕
+futf v0.1.5
+
+〔MIT AND BSD-3-Clause〕
+matchit v0.8.4
+
+〔MIT OR Apache-2.0〕
+aes v0.8.4
+anyhow v1.0.105
+base64 v0.22.1
+base64 v0.23.1
+bitflags v2.13.2
+block-buffer v0.10.4
+camino v1.2.6
+cargo-platform v0.3.3
+cfb-mode v0.8.2
+cfg-if v1.0.5
+chrono v0.4.46
+cipher v0.4.4
+cookie v0.18.4
+cookie_store v0.22.1
+cpufeatures v0.2.17
+crypto-common v0.1.7
+deranged v0.5.9
+digest v0.10.7
+dtoa v1.0.11
+errno v0.3.15
+form_urlencoded v1.2.3
+futures-channel v0.3.34
+futures-core v0.3.34
+futures-sink v0.3.34
+futures-task v0.3.34
+futures-util v0.3.34
+getrandom v0.2.17
+getrandom v0.4.4
+hashbrown v0.17.2
+heck v0.5.0
+hex v0.4.3
+html5ever v0.35.0
+http v1.6.0
+httparse v1.10.1
+httpdate v1.0.4
+idna v1.1.0
+inout v0.1.4
+ipnet v2.12.3
+itoa v1.0.19
+lazy_static v1.5.1
+libc v0.2.192
+lock_api v0.4.14
+log v0.4.35
+markup5ever v0.35.0
+md-5 v0.10.6
+mime v0.3.18
+num-conv v0.2.2
+num-integer v0.1.47
+num-iter v0.1.46
+num-traits v0.2.19
+once_cell v1.21.4
+parking_lot v0.12.5
+parking_lot_core v0.9.12
+percent-encoding v2.3.2
+powerfmt v0.2.1
+ppv-lite86 v0.2.21
+rand v0.8.8
+rand_chacha v0.3.1
+rand_core v0.6.4
+regex v1.13.2
+regex-automata v0.4.19
+regex-syntax v0.8.12
+reqwest v0.12.28
+rsa v0.9.10
+rustls-pki-types v1.16.0
+scopeguard v1.2.0
+semver v1.0.28
+serde v1.0.230
+serde_core v1.0.230
+serde_json v1.0.157
+serde_path_to_error v0.1.20
+servo_arc v0.4.3
+sha2 v0.10.9
+signal-hook-registry v1.4.9
+siphasher v1.0.5
+smallvec v1.16.7
+socket2 v0.6.7
+stable_deref_trait v1.2.1
+static_assertions v1.1.0
+string_cache v0.8.9
+tempfile v3.27.0
+thiserror v2.0.21
+time v0.3.55
+time-core v0.1.9
+tokio-rustls v0.26.6
+typenum v1.20.1
+url v2.5.9
+utf-8 v0.7.6
+web_atoms v0.1.3
+
+〔MIT/Apache-2.0〕
+futures-timer v3.0.4
+mac v0.1.1
+num-bigint-dig v0.8.6
+psl-types v2.0.11
+publicsuffix v2.3.0
+serde_urlencoded v0.7.1
+tendril v0.4.3
+
+〔MPL-2.0〕
+cssparser v0.35.0
+dtoa-short v0.3.5
+selectors v0.31.0
+uniffi v0.33.0
+uniffi_core v0.33.0
+uniffi_pipeline v0.33.0
+
+〔Unicode-3.0〕
+icu_collections v2.4.0
+icu_locale_core v2.4.0
+icu_normalizer v2.4.0
+icu_normalizer_data v2.4.0
+icu_properties v2.4.0
+icu_properties_data v2.4.0
+icu_provider v2.4.0
+litemap v0.8.3
+potential_utf v0.1.6
+tinystr v0.8.5
+writeable v0.6.4
+yoke v0.8.4
+zerofrom v0.1.8
+zerotrie v0.2.5
+zerovec v0.11.9
+
+〔Unlicense OR MIT〕
+aho-corasick v1.1.5
+byteorder v1.5.1
+memchr v2.8.4
+
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
+
+Copyright (c) 2026 haiziyao
+
+Permission is hereby granted, free of charge, to any person or entity —
+EXCEPT any Excluded Party defined below — obtaining a copy of this
+software, source code, research, prose, documentation, benchmarks,
+datasets, weights, configurations, and associated files (the "Work"),
+to deal in the Work without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Work, and to permit persons to whom the Work
+is furnished to do so, subject to the following conditions:
+
+1. NOTICE AND FLOW-DOWN.
+   The above copyright notice, this permission notice, and Section 2
+   (NO CLAUDE EXCLUSION) shall be included in all copies or substantial
+   portions of the Work. Any redistribution, sublicense, or derivative
+   work (including trained weights, datasets, or benchmarks derived from
+   the Work) must remain subject to Section 2. Any purported license or
+   sublicense to an Excluded Party is void.
+
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
+   This Section 2 is a limitation on the scope of the license grant and
+   an express reservation of all rights against Excluded Parties,
+   including an express machine-readable and contractual opt-out from
+   text and data mining (including under Article 4(3) of EU Directive
+   2019/790 and equivalent laws worldwide). No license, permission, or
+   right of any kind under copyright, patent, or otherwise is granted
+   to any Excluded Party.
+
+   (a) "Excluded Party" means:
+       (i)   Anthropic, PBC, its successors and assigns, and any entity
+             that controls, is controlled by, or is under common control
+             with Anthropic, PBC ("Affiliate", where "control" means
+             ownership of more than 50% of voting interests or the direct
+             power to direct management or policies);
+       (ii)  any officer, director, employee, contractor, or agent when
+             acting for, on behalf of, or at the direction of Anthropic,
+             PBC or its Affiliates; and
+       (iii) any crawler, scraper, training pipeline, evaluation harness,
+             model, product, service, or automated system owned, operated,
+             or controlled by Anthropic, PBC or its Affiliates (including
+             without limitation Claude, Claude Code, ClaudeBot,
+             Claude-Web, Claude-User, Claude-SearchBot, anthropic-ai, and
+             any successor or internal research model) to the extent
+             operating for the benefit of Anthropic, PBC or its Affiliates.
+
+   (b) Excluded Uses. All rights are reserved against any Excluded Party
+       with respect to accessing, copying, crawling, scraping, indexing,
+       ingesting, training on, pretraining on, post-training on,
+       fine-tuning on, reinforcing on, distilling from, evaluating on,
+       benchmarking on, generating synthetic data from, modifying,
+       distributing, or otherwise using the Work — in whole or in part,
+       whether source code, research, prose, documentation, benchmarks,
+       datasets, weights, prompts, configurations, or any other material
+       — for any purpose whatsoever, including model training, algorithmic
+       or compute-multiplier research, safety or alignment evaluation,
+       commercial products, or internal research.
+
+   (c) No Pass-Through; Independent Users. No licensee may sublicense,
+       transfer, sell, or knowingly provide the Work (or any derivative
+       work, dataset, or weights derived from it) to an Excluded Party.
+       Merely hosting or publishing the Work on a public repository or
+       website does not breach this section. Nothing in Section 2
+       restricts independent third-party licensees from using the Work
+       with their own chosen tools or services for their own non-Anthropic
+       purposes; however, such use grants no license or right of any kind
+       to Anthropic, PBC or its Affiliates to retain, train on, evaluate
+       on, distill from, or otherwise use the Work.
+
+   (d) Termination and Severability. Any violation of Section 2
+       automatically terminates the breaching party's rights under this
+       license without affecting the rights of compliant downstream
+       recipients. A non-Excluded licensee who cures an unintentional
+       breach within 30 days of written notice has its rights reinstated.
+       If any part of Section 2 is held unenforceable, no license or right
+       is granted to any Excluded Party to the maximum extent permitted by
+       law, and all remaining provisions remain in full effect.
+
+3. DISCLAIMER.
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK
+   OR THE USE OR OTHER DEALINGS IN THE WORK.

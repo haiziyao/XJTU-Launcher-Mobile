@@ -1,4 +1,8 @@
 //! Campus queries. Explicit library writes use a separate confirmation path. Return only the fields the UI renders.
+pub(crate) mod actions;
+pub(crate) mod catalog;
+pub(crate) mod presentation;
+pub(crate) mod selection;
 use crate::timetable::Error;
 use serde_json::{Value, json};
 use xjtu_login_core::service::{self, Services};
@@ -7,7 +11,6 @@ mod grades;
 pub(crate) mod tools;
 use grades::grade;
 mod exams;
-use exams::exam;
 mod homework;
 use homework::homework;
 pub(crate) async fn fetch(services: &Services, kind: &str) -> Result<Value, Error> {
@@ -17,16 +20,12 @@ pub(crate) async fn fetch(services: &Services, kind: &str) -> Result<Value, Erro
             .grades()
             .await
             .map(|v| v.into_iter().map(grade).collect::<Vec<_>>()),
-        "exams" => services
-            .academic()
-            .exams()
-            .await
-            .map(|v| v.into_iter().map(exam).collect()),
+        "exams" => services.academic().exams().await.map(exams::rows),
         "homework" => services
             .learning()
             .todos()
             .await
-            .map(|v| v.into_iter().map(homework).collect()),
+            .map(|v| homework::ordered(v).into_iter().map(homework).collect()),
         _ => return Err(Error::Rejected),
     };
     match rows {
@@ -61,14 +60,14 @@ mod tests {
         assert_eq!(g["score"], "通过");
         assert_eq!(g["credits"], 1.5);
         assert!(g["gpa"].is_null());
-        let e = exam(Exam {
+        let exams = exams::rows(vec![Exam {
             course: "课程".into(),
             date: "2026-12-10".into(),
             time: None,
             location: None,
             seat: Some("001".into()),
-        });
-        assert_eq!(e["seat"], "001");
+        }]);
+        assert_eq!(exams[0]["seat"], "001");
         let t = homework(Todo {
             id: 8,
             title: "练习".into(),
@@ -82,18 +81,24 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn unsupported_academic_identity_never_falls_back_to_undergraduate() {
+    async fn graduate_queries_distinguish_unsupported_route_from_unsupported_service() {
         let ctx = AccountContext::builder(Account::new("synthetic", "example".into()).unwrap())
             .device_name("mock")
             .build()
             .unwrap();
         let graduate = ctx.services().postgraduate();
-        for kind in ["grades", "exams"] {
-            assert_eq!(
-                fetch(&graduate, kind).await.unwrap(),
-                json!({"status":"error","code":"Unsupported"})
-            );
-        }
+        // GMIS supports grades on direct connections. Force WebVPN to stay offline.
+        let vpn = graduate
+            .clone()
+            .policy(xjtu_login_core::AccessPolicy::WebVpn);
+        assert_eq!(
+            fetch(&vpn, "grades").await.unwrap(),
+            json!({"status":"error","code":"UnsupportedRoute"})
+        );
+        assert_eq!(
+            fetch(&graduate, "exams").await.unwrap(),
+            json!({"status":"error","code":"Unsupported"})
+        );
         assert_eq!(fetch(&graduate, "unknown").await, Err(Error::Rejected));
     }
 }

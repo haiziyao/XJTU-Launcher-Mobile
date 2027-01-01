@@ -20,7 +20,23 @@ internal fun Incident.feedback() = JSONObject()
     })
     .put("steps", "").put("contact", "").put("website", "").put("consent", true)
 
-internal fun submitFeedback(event: Incident): Boolean {
+internal class ManualFeedback(val issue: String, val contact: String) {
+    val version = "Android " + BuildConfig.VERSION_NAME
+    val issueCount = issue.codePointCount(0, issue.length)
+    val contactCount = contact.codePointCount(0, contact.length)
+    val valid get() = issueCount in 10..1800 && contactCount <= 100
+    fun payload(): JSONObject {
+        require(valid)
+        return JSONObject().put("kind", "bug").put("title", "安卓端问题反馈")
+            .put("body", "$issue\n\n应用版本　$version").put("steps", "")
+            .put("contact", contact).put("website", "").put("consent", true)
+    }
+}
+
+internal fun submitFeedback(event: Incident): Boolean = sendFeedback(event.feedback())
+internal fun submitManualFeedback(draft: ManualFeedback): Boolean = sendFeedback(draft.payload())
+
+private fun sendFeedback(fields: JSONObject): Boolean {
     val endpoint = URL("https://xjtu-launcher.cn/api/feedback")
     val connection = endpoint.openConnection() as HttpsURLConnection
     return try {
@@ -32,7 +48,7 @@ internal fun submitFeedback(event: Incident): Boolean {
         connection.useCaches = false
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         connection.setRequestProperty("User-Agent", "XJTU-Launcher/Android")
-        val payload = event.feedback().toString().toByteArray()
+        val payload = fields.toString().toByteArray()
         connection.setFixedLengthStreamingMode(payload.size)
         connection.outputStream.use { it.write(payload) }
         connection.responseCode == 200 && connection.inputStream.bufferedReader().use {
@@ -51,7 +67,8 @@ internal fun submitFeedback(event: Incident): Boolean {
 internal class FeedbackGate(
     initial: Boolean?,
     private val save: (Boolean) -> Unit,
-    private val enqueue: (Incident) -> Unit
+    private val enqueue: (Incident) -> Unit,
+    private val discardQueued: () -> Unit = {}
 ) {
     private val enabledState = MutableStateFlow(initial)
     val enabled = enabledState.asStateFlow()
@@ -73,6 +90,7 @@ internal class FeedbackGate(
     @Synchronized fun requestEnable() { promptState.value = true }
 
     @Synchronized fun decide(allow: Boolean) {
+        if (!allow) discardQueued()
         save(allow)
         enabledState.value = allow
         promptState.value = false
@@ -85,6 +103,28 @@ internal class FeedbackGate(
 internal class FeedbackQueue(private val send: (Incident) -> Boolean) {
     private val attempts = ArrayDeque<Long>()
     private val retryAt = mutableMapOf<Incident, Long>()
+    // A wake-up may outlive consent. Keep events in a revocable queue until the
+    // worker starts delivery, never in a suspended receiver's continuation.
+    private val ready = Channel<Unit>(Channel.CONFLATED)
+    private val waiting = ArrayDeque<Incident>()
+
+    @Synchronized fun enqueue(event: Incident) {
+        if (waiting.size >= 8) return
+        waiting.addLast(event)
+        ready.trySend(Unit)
+    }
+
+    @Synchronized fun discardQueued() = waiting.clear()
+
+    suspend fun drain(now: () -> Long) {
+        for (signal in ready) {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val event = synchronized(this) { waiting.removeFirstOrNull() } ?: break
+                deliver(event, now())
+            }
+        }
+    }
 
     // Called by one worker. A failed report must never become another report.
     fun deliver(event: Incident, now: Long) {
@@ -99,15 +139,12 @@ internal class FeedbackQueue(private val send: (Incident) -> Boolean) {
 internal fun installFeedback(context: Context): FeedbackGate {
     val prefs = context.getSharedPreferences("diagnostics", Context.MODE_PRIVATE)
     val key = "feedback_consent_v1"
-    val channel = Channel<Incident>(capacity = 8)
+    val queue = FeedbackQueue(::submitFeedback)
     val gate = FeedbackGate(if (prefs.contains(key)) prefs.getBoolean(key, false) else null,
-        { prefs.edit().putBoolean(key, it).apply() }, { channel.trySend(it) })
+        { prefs.edit().putBoolean(key, it).apply() }, queue::enqueue, queue::discardQueued)
     Diagnostics.sink = gate::record
     CoroutineScope(Dispatchers.IO).launch {
-        val queue = FeedbackQueue(::submitFeedback)
-        for (event in channel) {
-            if (gate.enabled.value == true) queue.deliver(event, android.os.SystemClock.elapsedRealtime())
-        }
+        queue.drain { android.os.SystemClock.elapsedRealtime() }
     }
     return gate
 }

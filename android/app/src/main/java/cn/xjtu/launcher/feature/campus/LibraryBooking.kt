@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import cn.xjtu.launcher.data.*
 import cn.xjtu.launcher.design.*
 import cn.xjtu.launcher.design.components.LauncherTextButton
+import cn.xjtu.launcher.guides.guideTarget
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -28,12 +29,14 @@ internal suspend fun prepareSeat(tools: CampusTools, floor: String, area: String
 }
 
 @Composable
-internal fun SeatLookup(tools: CampusTools, reload: Int, ink: Color, back: () -> Unit, refresh: () -> Unit) = key(tools) {
+internal fun SeatLookup(
+    tools: CampusTools, reload: Int, ink: Color, back: () -> Unit, backLabel: String,
+    installed: Boolean, refresh: () -> Unit
+) = key(tools) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("seat_preferences", 0) }
     var autoCheckin by remember { mutableStateOf(preferences.getBoolean("auto_checkin", false)) }
-    val installed = remember { context.assets.list("seat-plugin")?.contains("index.html") == true }
     var map by remember { mutableStateOf(installed) }
     var busy by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<LibraryReview?>(null) }
@@ -63,7 +66,7 @@ internal fun SeatLookup(tools: CampusTools, reload: Int, ink: Color, back: () ->
                     ticket = data?.optJSONObject("ticket")
                 }
                 if (action == "confirm") generation++
-                dialog = libraryReview(result, scanned, confirming = action == "confirm")
+                dialog = libraryReview(result, scanned, confirming = action == "confirm", selecting = action == "prepare")
             } finally { busy = false }
         }
     }
@@ -97,15 +100,18 @@ internal fun SeatLookup(tools: CampusTools, reload: Int, ink: Color, back: () ->
     BackHandler(installed && !map) { if (!busy) map = true }
     Column(Modifier.fillMaxSize().padding(if (map) 0.dp else 12.dp)) {
         if (!map) {
-            CampusHeader(Service.Library, ink, { if (installed) map = true else back() }, enabled = !busy, refresh = refresh)
+            CampusHeader(Service.Library, ink, { if (installed) map = true else back() },
+                if (installed) "返回地图" else backLabel, enabled = !busy, refresh = refresh)
             Row(Modifier.fillMaxWidth().skinPanel(strong = true, print = false), horizontalArrangement = Arrangement.SpaceEvenly) {
-                LauncherTextButton({ menu("mine") }, enabled = !busy) { Text("我的预约") }
+                LauncherTextButton({ menu("mine") }, Modifier.guideTarget("spaces.library.mine.1"), enabled = !busy) {
+                    Text("我的预约")
+                }
                 if (installed) LauncherTextButton({ map = true }, enabled = !busy) { Text("座位地图") }
             }
         }
         Box(Modifier.fillMaxSize()) {
-            key(generation, reload) {
-                if (map) SeatPlugin(tools, ticket, scan, { code, floor ->
+            if (map) key(generation, reload) {
+                SeatPlugin(tools, ticket, scan, { code, floor ->
                     if (scan == code) {
                         scan = null
                         if (floor == null) dialog = LibraryReview("无法定位座位", "地图中没有对应的阅览室和座位号。")
@@ -115,7 +121,9 @@ internal fun SeatLookup(tools: CampusTools, reload: Int, ink: Color, back: () ->
                     autoCheckin = enabled
                     preferences.edit().putBoolean("auto_checkin", enabled).apply()
                 }
-                else Column { SeatList(tools, reload) { f, a, s -> choose(f, a, s) } }
+            } else Column {
+                // The list observes reload to bypass its cache. Recreating it here would reset the filters.
+                SeatList(tools, reload, generation) { f, a, s -> choose(f, a, s) }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         }

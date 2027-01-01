@@ -28,11 +28,8 @@ struct CourseOccurrence: Codable, Hashable {
     }
 
     var lesson: DemoLesson {
-        let date = String(
-            format: "%04d-%02d-%02d", CampusDay.part(day, .year), CampusDay.part(day, .month),
-            CampusDay.part(day, .day))
-        return DemoLesson(
-            date: date, title: title, room: room.isEmpty ? nil : room, start: UInt8(start), end: UInt8(end))
+        DemoLesson(
+            date: CampusDay.iso(day), title: title, room: room.isEmpty ? nil : room, start: UInt8(start), end: UInt8(end))
     }
 
     func overlaps(_ other: CourseOccurrence) -> Bool {
@@ -107,6 +104,9 @@ struct CourseEdits {
 
     mutating func revise(_ old: CourseOccurrence?, to new: CourseOccurrence?) -> Bool {
         guard new?.valid != false, old != new else { return false }
+        // Reject a second edit targeting an existing local occurrence. Otherwise
+        // the merged list hides one change and a later delete can reveal it again.
+        if let new, changes.contains(where: { $0.replacement == new }) { return false }
         var next = changes
         var original = old
         if let old, let i = next.firstIndex(where: { $0.replacement == old }) {

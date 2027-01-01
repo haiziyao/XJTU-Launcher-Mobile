@@ -1,9 +1,6 @@
 package cn.xjtu.launcher.feature.campus
 
 import cn.xjtu.launcher.diagnostics.Fault
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -23,37 +20,96 @@ import androidx.compose.ui.unit.sp
 import cn.xjtu.launcher.data.*
 import cn.xjtu.launcher.design.components.*
 import cn.xjtu.launcher.design.*
+import cn.xjtu.launcher.guides.guideTarget
 
 @Composable
-internal fun CampusTool(service: Service, ink: Color, tools: CampusTools, back: () -> Unit) {
+internal fun CampusTool(
+    service: Service, ink: Color, tools: CampusTools, backLabel: String,
+    openWeek: (() -> Unit)? = null, openCampusAction: ((String) -> Unit)? = null,
+    back: () -> Unit
+) {
     var reload by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    var mapFailed by remember(tools, service) { mutableStateOf(false) }
+    if (service == Service.Selection) {
+        val owner = LocalAccountKey.current
+        key(tools, owner) { CourseSelection(tools, owner, openWeek = openWeek, back = back) }
+        return
+    }
+    if (service == Service.Rooms && !mapFailed && remember(context) {
+            context.assets.list("room-plugin")?.contains("index.html") == true
+        }) {
+        key(tools, LocalAccountKey.current) {
+            Column(Modifier.fillMaxSize()) {
+                if (!LocalMapVisible.current.value) {
+                    Box(Modifier.padding(16.dp, 10.dp)) {
+                        CampusHeader(service, ink, back, backLabel) { reload++ }
+                    }
+                }
+                ToolLoad(tools, ToolQuery("roomOptions"), reload) { directory ->
+                    if (directory.choices.isEmpty() || directory.buildings.isEmpty() || directory.error != null) {
+                        LaunchedEffect(Unit) { mapFailed = true }
+                    } else {
+                        RoomMap(tools, directory, back) { mapFailed = true }
+                    }
+                }
+            }
+        }
+        return
+    }
     if (service == Service.Library) {
-        SeatLookup(tools, reload, ink, back) { reload++ }
+        val installed = remember(context) { context.assets.list("seat-plugin")?.contains("index.html") == true }
+        SeatLookup(tools, reload, ink, back, backLabel, installed) { reload++ }
         return
     }
     Column(Modifier.fillMaxSize().padding(16.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CampusHeader(service, ink, back) { reload++ }
+        CampusHeader(service, ink, back, backLabel, trailing = {
+            if (service == Service.Wallet && openCampusAction != null) WalletMenu(openCampusAction)
+            if (service == Service.Rooms && mapFailed) {
+                LauncherTextButton({ mapFailed = false }, Modifier.skinPill()) { Text("重试地图") }
+            }
+        }) { reload++ }
         when (service) {
             Service.Rooms -> RoomLookup(tools, reload)
             Service.Notices -> {
-                val channels = listOf(Choice("dean", "教务处"), Choice("student", "学生处"),
-                    Choice("graduate", "研究生院"), Choice("network", "网信中心"))
-                val channel = FilterBar(channels)
+                val channel = FilterBar(noticeChannels, modifier = Modifier.guideTarget("life.notice.1"))
                 ToolResults(tools, ToolQuery("notices", mapOf("channel" to channel)), reload, "校园公告")
             }
-            Service.Wallet -> ToolResults(tools, ToolQuery("wallet"), reload, "本月流水")
+            Service.Wallet -> Wallet(tools, reload, ink)
             else -> error("Unknown tool")
         }
     }
 }
 
 @Composable
-internal fun FilterBar(options: List<Choice>, preferred: String? = null): String {
+private fun WalletMenu(open: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        LauncherIconButton({ expanded = true }, Modifier.skinPill()) {
+            Icon(Icons.Rounded.MoreVert, "校园卡更多操作", tint = profileInk)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("历史流水") },
+                leadingIcon = { Icon(Icons.Rounded.History, null) },
+                onClick = { expanded = false; open("transactions") }
+            )
+            DropdownMenuItem(
+                text = { Text("加餐券") },
+                leadingIcon = { Icon(Icons.Rounded.LocalActivity, null) },
+                onClick = { expanded = false; open("coupons") }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FilterBar(options: List<Choice>, preferred: String? = null, modifier: Modifier = Modifier): String {
     var selected by rememberSaveable { mutableStateOf(preferred) }
     val initial = options.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     val current = options[initial].id
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState(initial)
-    LazyRow(Modifier.fillMaxWidth().skinPanel(print = false), state = scroll, contentPadding = PaddingValues(horizontal = 5.dp)) {
+    LazyRow(modifier.fillMaxWidth().skinPanel(print = false), state = scroll, contentPadding = PaddingValues(horizontal = 5.dp)) {
         items(options) { choice ->
             CampusFilter(choice.name, choice.id == current) { selected = choice.id }
         }
@@ -76,29 +132,34 @@ private fun ToolContent(
     var retry by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var previous by remember { mutableIntStateOf(reload) }
+    val seatQuery = query.kind == "areas" || query.kind == "seats"
+    val readFault = if (seatQuery) Fault.SeatData else Fault.Campus
+    val parseFault = if (seatQuery) Fault.SeatData else Fault.CampusParse
     LaunchedEffect(reload, retry) {
         loading = true
         val force = previous != reload || retry > 0
         previous = reload
         page = tools.load(query, force)
         when (page?.error) {
-            "Parse" -> Fault.CampusParse.report()
-            "Network", "Unavailable", "Http", "Unexpected", "Stale" -> Fault.Campus.report()
+            "Parse" -> parseFault.report()
+            "Network", "Unavailable", "Http", "Unexpected", "Stale" -> readFault.report()
         }
         loading = false
     }
     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LocalLook.current.accent, trackColor = LocalLook.current.mist)
+    // Do not offer the previous snapshot for selection during a refresh.
+    if (query.kind == "seats" && (loading || previous != reload)) return
     val current = page ?: return
     val error = current.error
     if (error != null) {
         val message = when (error) {
-            "Stale" -> Fault.Campus.message() + " 仍显示上次结果。"
-            "PartialWallet" -> "部分校园卡数据暂不可用"
+            "Stale" -> readFault.message() + " 仍显示上次结果。"
+            "PartialWallet" -> current.wallet?.warning ?: "部分校园卡数据暂不可用"
             "Unsupported" -> "当前教务身份暂不支持此查询"
             "UnsupportedRoute" -> "当前线路不可用，请切换登录线路"
-            "Parse" -> Fault.CampusParse.message()
+            "Parse" -> parseFault.message()
             "Superseded", "SessionExpired", "CredentialsRequired" -> "请重新登录后查询"
-            "Network" -> Fault.Campus.message()
+            "Network", "Unavailable", "Http", "Unexpected" -> readFault.message()
             else -> messageFor(error)
         }
         LauncherCard {
@@ -113,16 +174,17 @@ private fun ToolContent(
 }
 
 @Composable
-internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, title: String, selectSeat: ((String) -> Unit)? = null) {
+internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, title: String,
+    loaded: ((ToolPage) -> Unit)? = null, selectSeat: ((String) -> Unit)? = null
+) {
     ToolLoad(tools, query, reload) { page ->
-        val context = LocalContext.current
+        LaunchedEffect(query, page) { if (page.error == null) loaded?.invoke(page) }
         var detail by remember { mutableStateOf<ToolRow?>(null) }
         LauncherCard {
             LazyColumn(Modifier.fillMaxWidth()) {
-                if (page.summary.isNotBlank()) item {
+                if (page.summary.isNotBlank() && query.kind != "rooms") item {
                     Column(Modifier.fillMaxWidth().skinPanel(strong = true).padding(18.dp)) {
                         val caption = when (query.kind) {
-                            "wallet" -> "可用余额"
                             "rooms" -> "空闲教室"
                             else -> "当前分区"
                         }
@@ -131,38 +193,43 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
                         if (page.note.isNotBlank()) Text(page.note, color = profileMuted, fontSize = 13.sp)
                     }
                 }
-                item { Text(title, Modifier.padding(16.dp, 10.dp), fontWeight = FontWeight.Bold) }
-                if (page.rows.isEmpty() && page.error == null) item {
-                    Text("暂无$title", Modifier.padding(16.dp), color = profileMuted)
+                if (query.kind != "notices") item {
+                    Text(if (query.kind == "rooms") "$title · ${page.summary}" else title,
+                        Modifier.padding(16.dp, 10.dp), fontWeight = FontWeight.Bold)
                 }
-                items(page.rows) { row ->
-                    val action = if (selectSeat != null) Modifier.clickable(enabled = page.error == null) {
-                        selectSeat(row.title)
-                    } else Modifier.clickable {
-                        if (row.url == null) detail = row
-                        else {
-                            val uri = Uri.parse(row.url)
-                            val allowed = uri.scheme == "https" && uri.host in setOf("dean.xjtu.edu.cn",
-                                "gs.xjtu.edu.cn", "xsc.xjtu.edu.cn", "nic.xjtu.edu.cn")
-                            if (!allowed || runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.isFailure)
-                                Toast.makeText(context, "无法打开公告原文", Toast.LENGTH_SHORT).show()
-                        }
+                if (page.rows.isEmpty() && page.error == null) item {
+                    Text(if (query.kind == "rooms") "该条件下暂无空闲教室" else "暂无$title", Modifier.padding(16.dp), color = profileMuted)
+                }
+                itemsIndexed(page.rows) { index, row ->
+                    val unreadable = query.kind == "notices" && noticeQuery(query.filters["channel"], row.url) == null
+                    val action = when {
+                        unreadable -> Modifier
+                        selectSeat != null -> Modifier.clickable(enabled = page.error == null) { selectSeat(row.title) }
+                        else -> Modifier.clickable { detail = row }
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = profileMuted.copy(alpha = .12f))
+                    if (index > 0 || query.kind != "notices") {
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = profileMuted.copy(alpha = .12f))
+                    }
                     Row(Modifier.fillMaxWidth().clip(rowShape).then(action).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(row.title, fontWeight = FontWeight.SemiBold)
                             if (row.detail.isNotBlank()) Text(row.detail, fontSize = 13.sp, color = profileMuted)
+                            if (unreadable) Text("原文暂不可用", fontSize = 13.sp, color = profileMuted)
                         }
                         if (row.value.isNotBlank()) Text(row.value, color = LocalLook.current.accent)
-                        Icon(Icons.Rounded.ChevronRight, null, tint = profileMuted.copy(alpha = .65f))
+                        if (!unreadable) Icon(Icons.Rounded.ChevronRight, null, tint = profileMuted.copy(alpha = .65f))
                     }
+                }
+                if (query.kind == "rooms") item {
+                    Text(page.note, Modifier.padding(14.dp), color = profileMuted, fontSize = 12.sp)
                 }
             }
         }
         detail?.let { row ->
-            LauncherSheet(row.title, { detail = null }) {
+            if (query.kind == "notices") {
+                NoticeReader(tools, query, row) { detail = null }
+            } else LauncherSheet(row.title, { detail = null }) {
                 Text(row.detail)
                 if (row.value.isNotBlank()) Text(row.value, color = LocalLook.current.accent, fontWeight = FontWeight.Bold)
             }

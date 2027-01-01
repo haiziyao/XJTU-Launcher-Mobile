@@ -33,10 +33,16 @@ private struct CommunityRow: Identifiable {
         }
         id = key
         title = name
+        if json["restricted"] as? Bool == true || json["available"] as? Bool == false {
+            author = ""
+            text = "暂时无法读取"
+            time = ""
+            return
+        }
         author = ["kind", "author"].compactMap { json[$0] as? String }.filter { !$0.isEmpty }.joined(
             separator: " · ")
         let preview = json["text"] as? String ?? ""
-        text = json["available"] as? Bool == false ? "暂时无法读取" : (chat && preview.isEmpty ? "暂无消息" : preview)
+        text = chat && preview.isEmpty ? "暂无消息" : preview
         time = json["time"] as? String ?? ""
     }
 }
@@ -44,19 +50,28 @@ private struct CommunityRow: Identifiable {
 struct CommunityView: View {
     @EnvironmentObject private var session: SchoolSession
     let initialService: String?
-    init(initialService: String? = nil) { self.initialService = initialService }
+    var closeShortcut: (() -> Void)?
+    init(initialService: String? = nil, closeShortcut: (() -> Void)? = nil) {
+        self.initialService = initialService
+        self.closeShortcut = closeShortcut
+    }
 
     var body: some View {
-        CommunityScreen(initialService: initialService).id(session.sessionID)
+        CommunityScreen(initialService: initialService, closeShortcut: closeShortcut).id(session.sessionID)
     }
 }
 
 private struct CommunityScreen: View {
+    @EnvironmentObject private var calendar: CalendarModel
+    @Environment(\.launcherLook) private var look
     @EnvironmentObject private var session: SchoolSession
     @State private var route: CommunityRoute?
     @State private var refresh = 0
 
-    init(initialService: String?) {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let closeShortcut: (() -> Void)?
+    init(initialService: String?, closeShortcut: (() -> Void)?) {
+        self.closeShortcut = closeShortcut
         switch initialService {
         case "聊天室": _route = State(initialValue: .chat("lobby"))
         case "OpenLife": _route = State(initialValue: .life(""))
@@ -67,34 +82,78 @@ private struct CommunityScreen: View {
 
     var body: some View {
         ZStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("社区").profileTitle()
-                            Text(greeting + "，交大同学").font(.subheadline).foregroundStyle(muted)
+            Group {
+                if window.landscape {
+                    VStack(spacing: 8) {
+                        HStack {
+                            Text("社区").font(.title2.bold()).foregroundStyle(look.heading)
+                            Text(calendar.accountScope == "demo" ? "离线示例" : greeting + "，交大同学")
+                                .foregroundStyle(look.caption).font(.subheadline)
+                            Spacer()
+                            SymbolButton(symbol: "arrow.clockwise", title: "刷新社区") { refresh += 1 }
+                            SymbolButton(symbol: "bookmark", title: "我的收藏") { route = .life("saved") }
                         }
-                        Spacer()
-                        SymbolButton(symbol: "arrow.clockwise", title: "刷新社区") { refresh += 1 }
-                        SymbolButton(symbol: "bookmark", title: "我的收藏") { route = .life("saved") }
-                    }
-                    HStack(spacing: 10) {
-                        door("聊天室", "3 个频道", "bubble.left.and.bubble.right", rose) { route = .chat("lobby") }
-                        door("OpenLife", "访谈与自述", "book", .teal) { route = .life("") }
-                    }
-                    ForEach([true, false], id: \.self) { chat in
-                        CommunityFeed(chat: chat, refresh: refresh, visible: route == nil) { id in
-                            route = chat ? .chat(id) : .life(id)
+                        SplitPanes(0.5) {
+                            channel(true)
+                        } second: {
+                            channel(false)
                         }
                     }
-                }.padding(.horizontal, 3).padding(.top, 5)
-            }.opacity(route == nil ? 1 : 0).allowsHitTesting(route == nil).accessibilityHidden(route != nil)
+                } else { portrait }
+            }.clipped().opacity(route == nil ? 1 : 0).allowsHitTesting(route == nil).accessibilityHidden(route != nil)
 
             if let route {
-                CommunityPage(route: route) { self.route = nil }
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                CommunityPage(route: route) { if let closeShortcut { closeShortcut() } else { self.route = nil } }
+                    .transition(reduceMotion ? .opacity : .offset(x: 72).combined(with: .opacity))
             }
-        }.animation(.easeOut(duration: 0.2), value: route)
+        }.preference(key: SecondaryRoute.self, value: route != nil)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.23), value: route)
+    }
+
+    @Environment(\.launcherWindow) private var window
+
+    private func channel(_ chat: Bool) -> some View {
+        ScrollView {
+            VStack(spacing: Spacing.related) {
+                Button { route = chat ? .chat("lobby") : .life("") } label: {
+                    HStack {
+                        Label(chat ? "聊天室" : "OpenLife", systemImage: chat ? "bubble.left.and.bubble.right" : "book")
+                            .font(.headline).foregroundStyle(chat ? look.accent : .teal)
+                        Spacer()
+                        Image(systemName: "arrow.up.right").foregroundStyle(muted)
+                    }.padding(14).launcherPanel(17, strong: true)
+                }
+                CommunityFeed(chat: chat, demo: calendar.accountScope == "demo", refresh: refresh, visible: route == nil) { id in
+                    route = chat ? .chat(id) : .life(id)
+                }
+            }
+        }
+    }
+
+    private var portrait: some View {
+        ScrollView {
+            VStack(spacing: Spacing.page) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("社区").profileTitle()
+                        Text(greeting + "，交大同学" + (calendar.accountScope == "demo" ? " · 离线示例" : ""))
+                            .font(.subheadline).foregroundStyle(look.caption)
+                    }
+                    Spacer()
+                    SymbolButton(symbol: "arrow.clockwise", title: "刷新社区") { refresh += 1 }
+                    SymbolButton(symbol: "bookmark", title: "我的收藏") { route = .life("saved") }
+                }
+                HStack(spacing: Spacing.content) {
+                    door("聊天室", "3 个频道", "bubble.left.and.bubble.right", look.accent) { route = .chat("lobby") }
+                    door("OpenLife", "访谈与自述", "book", .teal) { route = .life("") }
+                }
+                ForEach([true, false], id: \.self) { chat in
+                    CommunityFeed(chat: chat, demo: calendar.accountScope == "demo", refresh: refresh, visible: route == nil) { id in
+                        route = chat ? .chat(id) : .life(id)
+                    }.padding(.top, Spacing.related)
+                }
+            }.padding(.top, Spacing.caption)
+        }
     }
 
     private var greeting: String {
@@ -116,32 +175,48 @@ private struct CommunityScreen: View {
                 }.padding(.bottom, 5)
                 Text(title).font(.headline)
                 Text(caption).font(.caption).foregroundStyle(muted)
-            }.padding(16).glass()
+            }.padding(16).launcherPanel(strong: true)
+        }
+    }
+}
+
+private enum FeedNotice {
+    case failed, stale, access, verification, alternate, partial(Int)
+
+    var message: String {
+        switch self {
+        case .failed: return Fault.feed.message
+        case .stale: return Fault.feed.message + " 仍显示上次内容。"
+        case .access: return Fault.feed.message + " 请检查登录状态和访问权限。"
+        case .verification: return "需要验证身份，请先在「我的」确认登录状态。"
+        case .alternate: return "完整目录暂不可用，仅显示访谈与自述。"
+        case .partial(let count): return Fault.feed.message + " \(count) 个频道未更新。"
         }
     }
 }
 
 private struct CommunityFeed: View {
+    @Environment(\.launcherLook) private var look
     @EnvironmentObject private var session: SchoolSession
     let chat: Bool
+    let demo: Bool
     let refresh: Int
     let visible: Bool
     let open: (String) -> Void
     @State private var rows: [CommunityRow] = []
     @State private var busy = false
-    @State private var failed = false
+    @State private var notice: FeedNotice?
     @State private var fetched: ContinuousClock.Instant?
-    @State private var lastRefresh = 0
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Spacing.related) {
             HStack {
-                Text(chat ? "正在聊" : "今日阅读").font(.headline)
+                Text(chat ? "正在聊" : "今日阅读").font(.headline).foregroundStyle(look.heading)
                 Spacer()
                 Button {
                     open(chat ? "lobby" : "")
                 } label: {
-                    Text(chat ? "进入聊天  ›" : "全部文章  ›").font(.subheadline).foregroundStyle(rose)
+                    Text(chat ? "进入聊天  ›" : "全部文章  ›").font(.subheadline).foregroundStyle(look.accent)
                 }
             }.padding(.horizontal, 5).frame(minHeight: 34)
             VStack(spacing: 0) {
@@ -153,12 +228,12 @@ private struct CommunityFeed: View {
                         HStack(spacing: 12) {
                             if chat {
                                 Text(String((item.author.isEmpty ? item.title : item.author).prefix(1)))
-                                    .font(.headline).foregroundStyle(rose).frame(width: 39, height: 39)
-                                    .background(rose.opacity(0.12), in: Circle())
+                                    .font(.headline).foregroundStyle(look.accent).frame(width: 39, height: 39)
+                                    .background(look.accent.opacity(0.12), in: Circle())
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 if !chat && !item.author.isEmpty {
-                                    Text(item.author).font(.caption).foregroundStyle(rose).lineLimit(1)
+                                    Text(item.author).font(.caption).foregroundStyle(look.accent).lineLimit(1)
                                 }
                                 HStack {
                                     Text(item.title).font(.subheadline.bold()).lineLimit(chat ? 1 : 2)
@@ -177,26 +252,44 @@ private struct CommunityFeed: View {
                     }
                     if item.id != rows.last?.id { Divider().padding(.horizontal, 14) }
                 }
-                if !busy && (failed || rows.isEmpty) {
-                    if failed {
-                        Button(rows.isEmpty ? "暂时无法加载，点击重试" : "刷新失败，显示上次内容 · 点击重试") {
-                            Task { await load(force: true) }
-                        }.padding()
-                    } else {
+                if !busy {
+                    if let notice {
+                        if case .verification = notice {
+                            Text(notice.message).padding()
+                        } else {
+                            Button(notice.message + " 点此重试。") {
+                                Task { await load(force: true) }
+                            }.padding()
+                        }
+                    } else if rows.isEmpty {
                         Text(session.isLoggedIn ? (chat ? "暂无聊天消息" : "暂无文章") : (chat ? "登录后查看频道消息" : "登录后查看文章"))
                             .padding()
                     }
                 }
             }.frame(maxWidth: .infinity).font(.footnote).glass()
         }
-        .task(id: refresh) { if visible { await load(force: lastRefresh != refresh) } }
+        // A refresh while the first load is busy shares it. Changing task(id:)
+        // used to cancel that load before the busy guard rejected its replacement.
+        .task { if visible { await load(force: false) } }
+        .onChange(of: refresh) { _ in if visible { Task { await load(force: true) } } }
         .onChange(of: visible) { show in if show { Task { await load(force: false) } } }
     }
 
     @MainActor private func load(force: Bool) async {
+        if demo {
+            let samples = chat ? [
+                ["id": "lobby", "title": "综合大厅", "author": "小满", "text": "今晚去梧桐道散步吗？", "time": "17:30"],
+                ["id": "netlab", "title": "计网与 Rust", "author": "长安", "text": "实验课的小组，还差一个人。", "time": "16:28"],
+                ["id": "life", "title": "交大生活", "author": "桃花开啦", "text": "体育场见！", "time": "15:10"]
+            ] : [
+                ["id": "1", "title": "我把四年的声音，留在梧桐道", "kind": "个人自述", "author": "夏天", "text": "从行李箱的轮子，到毕业前最后一场雨。"],
+                ["id": "2", "title": "在交大，我上了一千个台阶", "kind": "人物访谈", "author": "小南", "text": "聊聊第一节课和最后一次翻开笔记。"]
+            ]
+            rows = samples.compactMap { CommunityRow($0, chat: chat) }
+            return
+        }
         guard let sessionID = session.sessionID, session.isLoggedIn, !busy else { return }
-        if !force, let fetched, fetched.duration(to: .now) < .seconds(15) { return }
-        lastRefresh = refresh
+        if !force, let fetched, fetched.duration(to: .now) < .seconds(notice == nil ? 15 : 3) { return }
         busy = true
         defer { busy = false }
         do {
@@ -205,21 +298,47 @@ private struct CommunityFeed: View {
                     "op": "communityFeed", "site": chat ? "chat" : "openlife", "refresh": force,
                 ], interactive: false)
             guard session.sessionID == sessionID, !Task.isCancelled else { return }
+            fetched = .now
             guard let data = result["items"] as? [[String: Any]] else {
-                failed = true
+                Fault.feed.report()
+                rows = []
+                notice = .failed
                 return
             }
-            let newRows = data.compactMap { CommunityRow($0, chat: chat) }
-            failed = result["stale"] as? Bool == true || data.contains { $0["available"] as? Bool == false }
-            if !newRows.isEmpty || !failed { rows = Array(newRows.prefix(chat ? 3 : 2)) }
-            fetched = .now
+            rows = Array(data.compactMap { CommunityRow($0, chat: chat) }.prefix(chat ? 3 : 2))
+            let missing = data.filter { $0["available"] as? Bool == false || $0["restricted"] as? Bool == true }.count
+            if !data.isEmpty && rows.isEmpty {
+                notice = .failed
+            } else if result["stale"] as? Bool == true {
+                notice = rows.isEmpty ? .failed : .stale
+            } else if missing > 0 {
+                notice = chat ? .partial(missing) : .failed
+            } else {
+                notice = !chat && result["alternate"] as? Bool == true ? .alternate : nil
+                return
+            }
+            Fault.feed.report()
         } catch {
-            if !Task.isCancelled && session.sessionID == sessionID { failed = true }
+            guard !Task.isCancelled, !(error is CancellationError), session.sessionID == sessionID else { return }
+            // Rust supplies safe stale summaries as successful reads. A rejected
+            // request must never show rows from an earlier authorization.
+            rows = []
+            fetched = .now
+            if let issue = error as? SessionError {
+                if issue.feedAccessDenied { notice = .access }
+                else if ["MfaRequired", "CaptchaRequired", "IdentityRequired"].contains(issue.code) {
+                    notice = .verification
+                } else { notice = .failed }
+            } else {
+                notice = .failed
+                Fault.feed.report()
+            }
         }
     }
 }
 
 private struct CommunityPage: View {
+    @Environment(\.launcherLook) private var look
     @EnvironmentObject private var session: SchoolSession
     let route: CommunityRoute
     let back: () -> Void
@@ -239,7 +358,7 @@ private struct CommunityPage: View {
                     HStack(spacing: 28) {
                         Button("返回", action: back)
                         if session.isLoggedIn { Button("重试") { attempt = UUID() } }
-                    }.foregroundStyle(rose)
+                    }.foregroundStyle(look.accent)
                 }.padding(24).glass()
             } else {
                 if let origin, let account = session.account {
@@ -297,7 +416,7 @@ private struct CommunityPage: View {
             guard let port = response["port"] as? Int, (1...65535).contains(port),
                 let url = URL(string: "http://127.0.0.1:\(port)" + route.path)
             else {
-                error = "无法建立社区会话"
+                error = Fault.site.report()
                 return
             }
             origin = url
@@ -373,6 +492,8 @@ struct CommunityWriter: View {
             VStack(spacing: 0) {
                 if failed {
                     Text("未确认发布结果，已保留草稿。请先检查文章列表，避免重复发布。").foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Spacing.page).padding(.vertical, Spacing.content)
                 }
                 if let error {
                     Text(error)

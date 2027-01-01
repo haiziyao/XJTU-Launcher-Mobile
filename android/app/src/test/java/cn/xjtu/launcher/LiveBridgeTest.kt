@@ -4,6 +4,8 @@ import cn.xjtu.launcher.data.Course
 import cn.xjtu.launcher.data.monday
 import cn.xjtu.launcher.data.readCourses
 import cn.xjtu.launcher.data.syncLabel
+import cn.xjtu.launcher.feature.campus.Operation
+import cn.xjtu.launcher.feature.campus.parameters
 import java.time.LocalDate
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -11,6 +13,29 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LiveBridgeTest {
+    @Test fun teachingDayUsesLocalRulesWithoutAnAccount() {
+        assumeTrue(System.getProperty("hostJni") == "true")
+        val request = """{"op":"teachingDay","date":"2099-05-01","courses":[[1,2],[5,6]]}"""
+        val day = JSONObject(LiveBridge.request(request))
+        assertEquals("ok", day.getString("status"))
+        assertEquals(870, day.getJSONArray("periods").getJSONArray(4).getInt(0))
+        assertEquals(1, day.getInt("roomStart"))
+        assertEquals(0, day.getJSONArray("active").length())
+        assertEquals(0, day.getJSONArray("next").length())
+    }
+
+    @Test fun catalogIsAvailableOfflineAndFormsValidatePositiveIds() {
+        assumeTrue(System.getProperty("hostJni") == "true")
+        val data = JSONObject(LiveBridge.request("""{"op":"campus","kind":"catalog"}""")).getJSONArray("data")
+        val items = List(data.length()) { Operation(data.getJSONObject(it)) }
+        assertEquals(items.size, items.map { it.kind }.distinct().size)
+        assertEquals(setOf("教务","学堂","生活","体育","办事"), items.map { it.group }.toSet())
+        assertEquals(16, items.count { it.write })
+        val attachment = items.single { it.kind == "attachment" }
+        assertEquals(7L, attachment.parameters(mapOf("id" to "7")).getLong("id"))
+        assertThrows(IllegalArgumentException::class.java) { attachment.parameters(mapOf("id" to "-2")) }
+    }
+
     @Test fun networkSwitchAndPortalValidationInvalidateOnlyTheCurrentRoute() {
         var changes = 0
         val route = DefaultRoute { changes++ }

@@ -20,3 +20,6 @@ cli = ["uniffi/cli"]
 [[bin]]
 name = "bindgen"
 required-features = ["cli"]
+
+[patch.crates-io]
+xjtu-login-core = { path = "../../../xjtu-olympus/xjtu-login-core" }

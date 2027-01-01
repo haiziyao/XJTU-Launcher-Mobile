@@ -12,7 +12,17 @@ internal enum class Fault(val id: String) {
     UpdateCheck("U01"), Download("U02"), Installer("U03"), Storage("D01"), ReadProfile("D02"),
     Portrait("D03"), Export("D04");
 
-    fun message() = "应用遇到了技术问题，请稍后重试或向管理员反映。（$id）"
+    fun message(): String {
+        val hint = when (this) {
+            Network -> "连接失败，请检查网络。"
+            Schedule -> "课表未能刷新，请稍后重试。"
+            ScheduleParse -> "无法识别课表内容，请稍后刷新。"
+            Feed -> "社区刷新未完成。"
+            Download -> "未能下载或校验安装包，请重新检查更新。"
+            else -> "应用遇到了技术问题，请稍后重试或向管理员反映。"
+        }
+        return "$hint（$id）"
+    }
     fun report(route: String? = null, status: Int = 0): String {
         Diagnostics.record(Incident(this, RouteMode.from(route), status.takeIf { it in 100..599 }))
         return message()

@@ -39,3 +39,20 @@ __pycache__/
 *.xcarchive/
 *.xcresult/
 android/app/src/main/assets/seat-plugin/
+android/app/src/main/assets/room-plugin/
+
+# Release inputs and local recovery material belong outside this public checkout
+*.age
+*.keychain-db
+*.idsig
+*.cer
+*.p7b
+*.der
+*.ovpn
+*.gpg
+*.kdbx
+*.jceks
+id_ed25519*
+id_rsa*
+/dev-tools/*.zip
+/dev-tools/out/

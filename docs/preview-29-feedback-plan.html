@@ -1,0 +1,710 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XJTU Launcher 25 条反馈核查与改进计划</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:34px}body{margin:0;color:#273951;background:white;font:16px/1.85 -apple-system,"PingFang SC",sans-serif;letter-spacing:.016em}
+main{max-width:1100px;margin:auto;display:grid;grid-template-columns:224px minmax(0,740px);gap:68px;padding:64px 32px 110px}
+nav{position:sticky;top:60px;align-self:start;font-size:14px;line-height:1.6}
+nav b,.meta{font-size:13px;letter-spacing:.08em;color:#75859b;font-weight:500}
+nav b{display:block;margin-bottom:18px}nav a{display:block;text-decoration:none;color:#63738b;border-left:2px solid #edf0f5;padding:9px 0 9px 16px}nav a.on,nav a:hover{color:#176bea;border-color:#176bea}
+article{min-width:0}.meta{display:flex;align-items:center;gap:13px}.meta span{color:#176bea;font-weight:600}.meta i{background:#a5b5c8;border-radius:50%;width:3px;height:3px}
+h1,h2,h3{color:#172942;line-height:1.4;font-weight:650;letter-spacing:-.025em}
+h1{font-size:34px;margin:13px 0 19px}h2{font-size:23px;margin:42px 0 14px}h2:before{content:"#";font:600 .85em Menlo,monospace;color:#6298f7;margin-right:10px}h3{font-size:18px;margin:26px 0 9px}
+p{margin:12px 0}strong{color:#135fc9;font-weight:600}blockquote{border-left:3px solid #2776ed;border-radius:2px 12px 12px 2px;margin:22px 0;padding:14px 20px;background:#edf5ff;color:#314f75}blockquote p{margin:0}.warn{background:#fff6e9;border-color:#d98423;color:#704423}.warn strong{color:#a4510c}
+.scroll{overflow:auto;border:1px solid #dfe7f1;border-radius:12px;margin:21px 0 18px}table{border-collapse:collapse;width:100%;font-size:15px;letter-spacing:0;line-height:1.6;font-variant-numeric:tabular-nums}th,td{padding:11px 17px;text-align:left}th{background:#edf5ff;color:#175db9;font-weight:600}td{border-top:1px solid #e6edf5}tr:hover td{background:#f7faff}
+mark{background:none;font-weight:600;color:#165cbd;text-decoration:underline 6px #ffecab;text-underline-offset:-3px;text-decoration-skip-ink:none}
+code{font:14px/1.75 Menlo,monospace}p code{color:#175eb9;background:#edf5ff;border-radius:5px;padding:2px 5px}pre{overflow:auto;margin:16px 0 24px;padding:19px 22px;background:#f5f7fb;border-radius:13px;line-height:1.5}.k,.kr,.kv{color:#135ed5}.o,.mi,.err{color:#ad4e21}.codehilite{position:relative}.codehilite:before{content:attr(data-lang);position:absolute;right:15px;top:9px;color:#75859b;font:11px Menlo}ul{padding-left:22px}li{margin:10px 0}li::marker{color:#4083df}
+@media(max-width:980px){nav{display:none}main{display:block;max-width:804px;padding:36px 24px 72px}}@media(max-width:600px){main{padding:26px 18px 50px}h1{font-size:27px}h2{font-size:20px;margin-top:32px}th,td{padding:9px 8px;font-size:13px}th{white-space:nowrap}blockquote{padding:12px 14px}pre{padding:28px 14px 14px}}@media print{nav{display:none}main{display:block;padding:0}pre,table,blockquote{break-inside:avoid}h2,h3{break-after:avoid}}
+
+.note{display:block;margin:16px 0;padding:10px 14px;background:#f6f9fd;color:#536983;font-size:14px}.note small{display:block;color:#536983;font-weight:600}
+@media screen and (min-width:1120px){
+ main{max-width:1480px;display:grid;grid-template-columns:minmax(0,1fr) min(740px,56vw) minmax(0,1fr);gap:clamp(36px,5.6vw,105px);padding-inline:36px}
+ nav{grid-column:1;width:100%;max-width:218px;justify-self:end}
+ article{grid-column:2;position:relative}
+ .note{display:block;margin:0;padding:0;background:none;position:absolute;left:calc(100% + clamp(36px,5.6vw,105px));width:min(213px,calc(16.4vw - 36px));font-size:14px;line-height:1.7;color:#62758d;letter-spacing:.01em}
+ .note small{display:flex;align-items:center;gap:10px;color:#6d819c;font-size:13px;letter-spacing:.06em;font-weight:500;margin-bottom:13px}
+ .note small:after{content:"";flex:1;height:1px;background:#e1e8f1}
+ .note b{display:block;color:#304664;font-weight:600;margin-bottom:5px}
+ .note a{color:#2766bf;text-decoration:none}.note a:hover{text-decoration:underline}
+
+}
+@media screen and (max-width:1119px){main{display:block;max-width:812px;padding-inline:28px}nav{display:none}}
+@media screen and (max-width:600px){main{padding-inline:18px}}
+body{overflow-wrap:anywhere}nav{max-height:calc(100vh - 90px);overflow:auto}
+.note p{margin:4px 0}.note strong{color:#304664}
+.note .row{display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.row b{font-variant-numeric:tabular-nums}
+.bar{height:6px;background:#508af2;border-radius:4px;margin:5px 0 12px}
+.bar.extra{background:linear-gradient(to right,#508af2 var(--base),#e9ab5d var(--base))}
+.callout{--ink:#165db7;--tint:#edf5ff;--line:#3178de;color:#283e59;background:var(--tint);border-color:var(--line)}
+.callout .label,.callout strong{color:var(--ink)}.label{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;margin-bottom:4px}
+.label span{border:1.5px solid currentColor;border-radius:50%;width:17px;height:17px;font:600 13px/15px system-ui;text-align:center}
+.tip{--ink:#08765e;--tint:#eaf9f3;--line:#139878}
+.warning{--ink:#994607;--tint:#fff5e6;--line:#dc8222}
+.danger{--ink:#aa293d;--tint:#fff1f1;--line:#d04854}
+.important{--ink:#6445af;--tint:#f4f1ff;--line:#8060ce}
+blockquote p+p{margin-top:9px}
+article img{display:block;max-width:100%;height:auto;margin:18px auto}
+figure{margin:22px 0}figure .diagram{border:1px solid #dfe7f1;padding:16px;border-radius:12px;overflow:auto}
+.diagram img{margin:auto;max-width:none}.diagram pre{margin:0;background:white;padding:0;font:14px/1.36 Menlo,"PingFang SC",monospace;letter-spacing:0;white-space:pre}
+figcaption{color:#63738b;text-align:center;font-size:13px;margin-top:6px}
+pre,code{letter-spacing:0}.codehilite pre{padding-top:30px}.s,.s1,.s2{color:#07735c}.c,.c1{color:#66758a}.nf,.nc{color:#6c4db6}
+@media print{nav{display:none}main{display:block}article .note{position:static;margin:10px 0;width:100%}.diagram img{max-width:100%}figure,.callout{break-inside:avoid}}
+.diagram img{max-width:100%;cursor:zoom-in}
+.diagram img:focus-visible{outline:2px solid #176bea}
+dialog{padding:0;border:0;border-radius:14px;max-width:94vw;max-height:92vh;overflow:auto}
+dialog::backdrop{background:#162b47a8}
+dialog img{display:block;margin:20px;max-width:none;cursor:zoom-out}
+dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background:#edf5ff;color:#15569f;padding:6px 12px;border-radius:8px;cursor:pointer}
+@media print{dialog{display:none}}
+</style></head><body><main><nav aria-label="文章目录"><b>文章目录</b><a href="#s1">1. 优先级总表</a><a href="#s2">2. P0 · 修正账单与课表</a><a href="#s3">3. P1 · 修复高频操作</a><a href="#s4">4. P2 · 先用好已有数据</a><a href="#s5">5. P3 · 扩展与验证</a><a href="#s6">6. 已有设置可以解决的需求</a><a href="#s7">7. 实施顺序与发布验收</a><a href="#s8">8. Preview 29 核查依据和未验证范围</a><a href="#s9">9. 首批修复进度与剩余验收</a></nav><article><div class="meta"><span>版本核查</span><i></i>Android 31<i></i>iOS 5</div><h1>XJTU Launcher 25 条反馈核查与改进计划</h1>
+<p>2026 年 12 月 27 日 · 原反馈基于 Android Preview 23，本次对照 <strong>Android Preview 29</strong> 发布包、修复前的工作区和 Login Core 0.3.0。编号沿用《XJTU Launcher 手机版问题及拓展》，按建议处理顺序排列。</p>
+<blockquote class="callout info"><div class="label"><span aria-hidden="true">i</span>首批 9 项进度 · 2026 年 12 月 28 日更新</div>
+<p><a href="https://xjtu-launcher.cn/android/">Android Preview 31</a> 与 <a href="https://xjtu-launcher.cn/ios/">iOS Preview 5</a> 已发布，采用第 42 稿的竖屏方案和第 43 稿的横屏方案。原来需要修复的 8 项已在两端修改，另补充了第 25 项的反馈、说明和回归测试，长期稳定性仍需观察。第 9 项已有隐藏设置，其他 15 项按 P2、P3 排期。<a href="#s9">查看本轮结果与剩余风险</a>。</p>
+</blockquote>
+<p><strong>第 1–8 节保留 Preview 29 修复前的判断和优先级。</strong> 第 9 节先列最新补丁，再列首版修复和仍需验收的场景。下一阶段优先完善时间轴和首页速览，再安排桌面组件与提醒。消费分析须先用完整月份的真实账单核对口径。</p>
+<aside class="note"><small>核查口径</small>
+<p>以学生能完成的操作为准。菜单可见、离线逻辑通过、学校接口可用、真机验证通过，是四种不同的证据。本次没有使用真实校园账号。</p>
+</aside>
+<h2 id="s1">1. 优先级总表</h2>
+<p>下表记录 Preview 29 的核查基线，每条反馈按主要处理方式统计一次。<strong>8 条需修复，11 条部分具备，5 条建议新增，1 条已有设置满足需求。</strong> 一条反馈包含多个诉求时，优先级只针对表中列出的第一步。已解决的子项单列说明。这里的「已有」描述当前能力，不推断它首次出现在哪个版本。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>原编号与主题</th>
+<th>Preview 29</th>
+<th>原定动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0</td>
+<td>01 校园卡漏算</td>
+<td>需修复</td>
+<td>统一扫码支付的收支方向与汇总</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>02 课表高亮</td>
+<td>需修复</td>
+<td>区分选中日期、上课中和下一节</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>03 考试顺序</td>
+<td>需修复</td>
+<td>最近未结束的考试排在前面</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>04 作业待办</td>
+<td>需修复</td>
+<td>两个入口共享排序，补上课程名</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>05 登录重试</td>
+<td>需修复</td>
+<td>同页超时或切换通道后允许重试</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>10 导航与登录</td>
+<td>需修复</td>
+<td>防止误取消验证，统一地图返回行为</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>07 跨周同步</td>
+<td>需修复</td>
+<td>准确显示目标周与缓存状态</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>11 空闲教室</td>
+<td>需修复</td>
+<td>按时间建议节次，保留用户选择</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>25 测试与说明</td>
+<td>部分具备</td>
+<td>首批修复同步加回归，补应用说明</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>06 时间轴与配色</td>
+<td>部分具备</td>
+<td>先显示作息，配色保持可选</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>08 首页速览</td>
+<td>部分具备</td>
+<td>首屏给出下一件事，区分未同步</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>16 成绩与评教</td>
+<td>部分具备</td>
+<td>把已有学分绩点统计接到学期筛选</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>19 思源学堂</td>
+<td>部分具备</td>
+<td>串联已有课程、作业、附件入口</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>12 校园公告</td>
+<td>部分具备</td>
+<td>补发布日期和历史翻页，核实失效链接</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>15 桌面与提醒</td>
+<td>建议新增</td>
+<td>从离线下一课组件和本地提醒开始</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>18 图书馆</td>
+<td>部分具备</td>
+<td>让多校区列表更易找，补余座时效</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>13 我的与更新</td>
+<td>部分具备</td>
+<td>精简入口，补更新检查与机型复测</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>17 循环加课</td>
+<td>建议新增</td>
+<td>先简化录入，再支持按周重复</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>14 深色模式</td>
+<td>建议新增</td>
+<td>评估原生、网页、地图三类页面</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>21 生活工具</td>
+<td>部分具备</td>
+<td>整合已有查询，验证电费和校历来源</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>23 账号与网络</td>
+<td>部分具备</td>
+<td>优先给出分环节的故障说明</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>22 社区体验</td>
+<td>部分具备</td>
+<td>先测重复加载和返回，再做频道未读</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>20 消费分析</td>
+<td>建议新增</td>
+<td>账目对齐后再做分类、日均和预警</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>24 评课与资料</td>
+<td>建议新增</td>
+<td>先验证课程号能否稳定关联</td>
+</tr>
+<tr>
+<td>保留</td>
+<td>09 删除微课表</td>
+<td>已有设置</td>
+<td>可自行隐藏，保留给需要的同学</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote class="callout tip"><div class="label"><span aria-hidden="true">✓</span>可以直接回复反馈者的几项结果</div>
+<p>首页点「＋」可以取消勾选微课表。校园 → 教务 → 学分与绩点已有本科汇总。图书馆地图 → 座位列表可以切换兴庆、创新港和雁塔。恢复系统字体会重置标题和正文的字号、字重。教学周需要有学期边界数据才能显示。</p>
+</blockquote>
+<p><strong>P0</strong> 建议在下次发布前消除误导。<strong>P1</strong> 紧接处理高频错误和质量问题。<strong>P2</strong> 按依赖分批交付。<strong>P3</strong> 待关键依赖、使用需求或维护成本明确后再排期。后续扩展尚未排定版本和上线日期。</p>
+<h2 id="s2">2. P0 · 修正账单与课表</h2>
+<h3>01　校园卡二维码支付漏算</h3>
+<p><strong>Preview 29 需修复，已离线复现。</strong> 核查时的 Login Core 用交易类型判断正数金额的方向，现有支出关键词未覆盖「二维码支付」。日汇总和月汇总只累计负数。Android 直接展示返回的金额和汇总，单独改流水前面的符号仍会算错。下表的汇总额同时适用于当日和本月至今。</p>
+<aside class="note"><small>复现边界</small>
+<p>每行独立计算，单位为元。每组只有当天一笔交易，所以日支出和月支出相同。可以确认这类输入会漏算，不能由此推断反馈者当月实际消费总额。</p>
+</aside>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>合成输入</th>
+<th>原流水</th>
+<th>原汇总</th>
+<th>应计支出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>二维码支付，正 14.60</td>
+<td>14.60</td>
+<td>0.00</td>
+<td><strong>14.60</strong></td>
+</tr>
+<tr>
+<td>二维码支付，负 14.60</td>
+<td>−14.60</td>
+<td>14.60</td>
+<td>14.60</td>
+</tr>
+<tr>
+<td>消费，正 14.60</td>
+<td>−14.60</td>
+<td>14.60</td>
+<td>14.60</td>
+</tr>
+<tr>
+<td>二维码支付退款，正 14.60</td>
+<td>14.60</td>
+<td>0.00</td>
+<td>0.00</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>改法与验收。</strong> 在共享层优先识别明确的交易方向，补齐已知支付类型，保护退款、补助和已带负号的记录。流水明确显示收支符号。未知类型保留可核查的状态。复测单笔扫码后，流水显示 −¥14.60，今日和本月至今支出各增加 ¥14.60。再加入充值、退款、跨月和分页样本，检查余额不被客户端改写，部分查询失败不能显示为零消费。</p>
+<p>核查位置为 Login Core 的 <code>campus.rs</code> 中 <code>signed_amount</code>、<code>composite.rs</code> 中 <code>daily_spending</code> 与 <code>spent</code>，以及移动端 <code>rust/src/campus/tools.rs</code> 和 <code>data/CampusTools.kt</code>。Android 与 iOS 共用这条汇总链路。</p>
+<h3>02　周课表和微课表高亮已结束的课</h3>
+<p><strong>需修复，已确认代码条件。</strong> Android 周课表取选中日期的第一门课，微课表有相同判定。iOS 本地代码也按首组或首课着色。当前逻辑没有读取上课时间，下午仍可能突出早课，查看未来日期也可能误以为正在上课。</p>
+<blockquote class="callout info"><div class="label"><span aria-hidden="true">i</span>14:38 的正确判定</div>
+<p>对照<a href="https://jwc.xjtu.edu.cn/xxfw/zxsj.htm">西安交通大学教务处作息表</a>，12 月 14:38 在第 5 节。若当天下午只有第 7–8 节的体育，14:38 应显示「下一节」，16:10 才显示「上课中」。反馈所说的早课仍被高亮确实需要修复。</p>
+</blockquote>
+<p><strong>改法与验收。</strong> 将浏览选中态与当前课程分开。按北京时间和已核实的当日作息，优先标记正在上的课，课间标记今天下一节，末课后和非今天不显示实时高亮。无可靠时间时只标选中日期。用固定时钟覆盖开课前、开课瞬间、下课瞬间、午休、冲突课、跨日和换季。网格、微课表和后续提醒必须一致。当前时间线与已结束课程弱化放在 #06 评审。</p>
+<p>核查位置为 <code>feature/schedule/ScheduleGrid.kt</code>、<code>feature/home/HomeWidgets.kt</code> 的 <code>MiniSchedule</code>，以及 <code>ios/App/Schedule.swift</code>、<code>Home.swift</code>、<code>CalendarModel.swift</code>。</p>
+<h2 id="s3">3. P1 · 修复高频操作</h2>
+<h3>03　校园考试列表把最远一场排在前面</h3>
+<p><strong>需修复。</strong> Login Core 的 <code>academic.rs</code> 请求按日期和时间降序返回。校园 → 考试沿用原顺序。合成数据中 1 月 15 日排在 1 月 4 日之前，历史考试混排。首页 → 考试已经按日期、时间排序并过滤今天之前的记录，同日已结束的场次仍可能保留。</p>
+<p><strong>改法与验收。</strong> 在日程数据层解析开考、结束时间和不确定状态。进行中置前，其次是即将考试，已结束按最近优先收起，日期不明保留待确认。以 12 月 24 日为基准，两个入口都先看到次年 1 月 4 日。补测同日两场、只有日期、时间范围带备注和跨年。倒计时不能遮住考场与座位。</p>
+<p>核查位置为 <code>rust/src/campus/exams.rs</code>、<code>data/CampusData.kt</code>、<code>feature/campus/CampusScreen.kt</code> 的 <code>Records</code> 和首页 <code>EventPanel</code>。</p>
+<h3>04　作业标题重名，两个入口顺序不同</h3>
+<p><strong>需修复。</strong> 首页已按截止日期、时间排序，课程名存在事件详情中，待办行只显示作业标题和时间。校园列表可见课程名，但沿用接口顺序。现有颜色阈值按自然日计算，不能精确代表未来 48 小时。缺日期条目仅保留在校园列表。</p>
+<p><strong>改法与验收。</strong> 两处共用一份作业记录，保留原始 ID、课程、标题和截止时刻，按北京时间排序。区分临期、已过期、时间待定，避免直接将已过期等同于未交。用两门同名作业验证 1 月 2 日在 1 月 3 日之前，课程可分辨，UTC 1 月 1 日 16:05 归到北京时间 1 月 2 日 00:05。覆盖恰好 48 小时、无日期和同一时刻多条作业。</p>
+<p>核查位置为 <code>rust/src/campus/homework.rs</code>、<code>data/CampusData.kt</code>、<code>feature/home/HomeWidgets.kt</code> 与校园 <code>Records</code>。</p>
+<h3>05　登录提交后立即清空密码</h3>
+<p><strong>需修复。</strong> Android 的 <code>LoginPanel</code> 调用提交回调后立即清空密码。离线测试中，登录未成功时，提交按钮已禁用，必须重新输入密码。密码框没有显隐切换，键盘未绑定下一步和完成。iOS 本地版已有键盘联动，提交时同样清空。</p>
+<p><strong>改法与验收。</strong> 同一登录页内，网络超时或通道不匹配时保留临时输入，用户主动重试。切换账号、明确取消、成功或离页时清除。增加显隐、键盘动作和通道说明。模拟超时后改通道只需再点一次，连续触发不会重复提交。临时密码不能进入日志、界面恢复状态或新增持久化存储。</p>
+<p>核查位置为 <code>feature/account/LoginScreen.kt</code>、<code>data/SchoolModel.kt</code> 和 <code>ios/App/Account.swift</code>。</p>
+<h3>10　二级页底栏、登录中断和宽屏适配</h3>
+<p><strong>需修复。</strong> 实测「我的 → 登录／字体」保留底栏，「检查更新」隐藏。首页快捷方式进入图书馆没有底栏，校园 → 图书馆有底栏。切出「我的」会调用取消，页面销毁也可能取消待完成的登录或挑战。已建立的会话有独立退出逻辑，不能据此认定切页会注销账号。</p>
+<aside class="note"><small>复用已有逻辑</small>
+<p>登录任务已经由 SchoolModel 持有。要核查的是页面离开时谁发起取消，以及迟到的认证响应能否覆盖当前状态。</p>
+</aside>
+<p><strong>改法与验收。</strong> 先保护手动登录和验证码流程，再统一全屏页与二级页的导航规则。从首页和校园进入同一张地图，操作区与返回目标应可预测。验证码等待中误触能恢复，主动取消后不会被迟到的成功响应重新登录。横屏实测登录表单横向铺满大部分可用宽度，首屏只到教务身份标题。建议限制表单宽度并复测地图高度、键盘遮挡和平板布局。Preview 29 已做窄屏与大字号适配，宽屏验收仍需补齐。</p>
+<p>核查位置为 <code>app/LauncherApp.kt</code> 的 <code>navigate</code> 与 <code>BottomBar</code>、<code>feature/profile/ProfileScreen.kt</code> 和 <code>SchoolModel.cancel</code>。</p>
+<h3>07　跨周同步提示与教学周</h3>
+<p><strong>需修复文案，教学周已有条件支持。</strong> Android 的 <code>SchoolModel.query</code> 请求的是选中周，状态却固定写「正在同步本周课表」。有学期边界时，首页和周课表均实测显示「第 16 周」。已有六周缓存和新鲜数据复用，未见主动预取下一周。原记录的 2.5 秒等待未在本轮联网重测。</p>
+<p><strong>改法与验收。</strong> 用日期范围标明正在同步哪一周。缓存可用时保留课程并提示更新中，缺缓存时区分加载、失败和确认无课。跨年连续切三周，旧响应不能覆盖新周。无学期边界时保留日期或相对周，记录缺失频率和切周耗时后，再决定是否增加手动校准和下一周预取。iOS 的 <code>Session.swift</code> 已区分本周与该周。</p>
+<p>核查位置为 <code>rust/src/timetable.rs</code>、<code>SchoolModel.termStart</code>、<code>HomeScreen.kt</code> 和 <code>ScheduleScreen.kt</code> 的 <code>label</code>。</p>
+<h3>11　空闲教室总从第 1–2 节开始</h3>
+<p><strong>需修复时间默认值，校区已有改进。</strong> 目前按两节一组，默认选第一组。校区和楼宇字典同时包含兴庆、主楼 A 时优先选中该组合，当前会话内会记住上次地点。既有测试证实，返回后地点保留、节次又回到第一组。校区在列表中的序号与默认选中项是两回事。</p>
+<p><strong>改法与验收。</strong> 复用 #02 的作息规则，今天优先当前或下一组，未来日期从第一组开始，末节后明确提示。用户手动选择后不自动覆盖。校区和楼宇按账号保存并验证组合，失效时重新选择。四行筛选折叠放到后续交互评审。覆盖午休、末节后、换校区、重启和无可用楼宇。</p>
+<p>核查位置为 <code>feature/campus/Spaces.kt</code>、<code>CampusTool.kt</code> 的 <code>FilterBar</code>、<code>CampusTools.roomLocation</code> 和 <code>CampusToolsUiTest</code>。</p>
+<h3>25　回归测试、应用说明与 WebView 退出告警</h3>
+<p><strong>部分具备，回归测试随首批修复一起做。</strong> 发布记录已有 Android 91 项和 Rust 40 项通过。自动上报有授权提示、字段说明和关闭入口。应用内仍缺集中展示版本、开源许可、隐私说明和主动反馈的页面。</p>
+<p><strong>告警复核。</strong> 两次退出地图、一次切换到座位列表时均出现 Chromium 渲染进程报错。对应的三条 Android 系统退出记录的子原因均为 <code>ISOLATED NOT NEEDED</code>、状态 0，Launcher 主进程保持运行。当前证据不足以认定应用崩溃或资源泄漏，也不能排除其他机型的问题。</p>
+<p><strong>改法与验收。</strong> 将 #01–#05 的失败样本改成修复后的回归断言。地图与社区分别循环进入、返回、切账号和切后台，检查未释放回调、异常退出、内存持续增长及二次打开白屏。补齐应用说明，验证拒绝上报仍能正常使用。若出现主进程崩溃或稳定白屏，立即提升为 P0。</p>
+<p>核查位置为 <code>diagnostics/FeedbackUi.kt</code>、<code>SeatPlugin.kt</code>、<code>CommunityWebView.kt</code> 的 <code>onRelease</code> 以及 <a href="handoff.md">发布记录</a>。</p>
+<h2 id="s4">4. P2 · 先用好已有数据</h2>
+<h3>06　节次时间轴、夏冬作息和单课配色</h3>
+<p><strong>部分具备。</strong> 周课表左侧显示节次号。普通主题按课名映射四组颜色，季节主题的普通课程共用渐变，玻璃主题走独立样式。未发现单课改色、完整上下课时间或夏冬作息切换。现有四季主题切换只影响外观。</p>
+<p><strong>计划。</strong> #02 先确定时间规则，再评审时间轴和当前时间线。用同一天的作息同时驱动高亮、节次文字和教室默认值。配色独立可选。验收时换季日期前后各测一天，检查小屏、大字号、冲突课，以及只提供节次号的课程。未核实时间的节次只显示编号。</p>
+<p>核查位置为 <code>ScheduleGrid.kt</code> 的 <code>palette</code>、<code>Lesson</code> 和节次列，数据模型见 <code>data/CourseEdits.kt</code>。</p>
+<h3>08　首页一眼看到下一节课</h3>
+<p><strong>部分具备。</strong> 首页可点「今天」或日期查看日程，也能管理组件。默认取已启用组件中编号最小的一项，没有单独的首开偏好。发布包的合成样例有当天课程，默认月历仍需点开才能看到课名与地点。翻月不会把所有周都同步下来。</p>
+<aside class="note"><small>留白比例</small>
+<p>本轮 1170 × 2532 像素样例中，日历标注可点击区域下沿到快捷栏可点击区域上沿相隔 381 像素，约占屏高 15%。这是控件边界间距，不能与原文目测的 45% 等同。</p>
+</aside>
+<p><strong>计划。</strong> 优先展示进行中或下一节的时间和教室。确认无课时展示最近作业或考试，数据未同步时明确提示。设置首开组件时不要求关闭其他组件。验收覆盖有课、无课、未缓存、离线旧数据及六行月份，常用快捷入口仍可达。</p>
+<p>核查位置为 <code>HomeScreen.kt</code>、<code>MonthCalendar.kt</code> 和 <code>HomeWidgets.kt</code>。</p>
+<h3>16　成绩统计、模拟计算和研究生支持</h3>
+<p><strong>部分具备。</strong> 校园 → 教务 → 学分与绩点已有独立本科汇总，按学分计算绩点与数字成绩的加权均分，并统计已获学分。成绩快捷页仍以单科和学期筛选为主，未与该汇总联动，无勾选试算。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>原反馈拆分</th>
+<th>当前结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本科统计</td>
+<td>已有。用 3 学分 90 分绩点 4、1 学分 50 分绩点 0、2 学分「通过」无绩点测试，得到均分 80、GPA 3.00、已获 5 学分</td>
+</tr>
+<tr>
+<td>研究生成绩</td>
+<td>已接 GMIS 明细，强制 WebVPN 路径不支持，尚未用研究生账号验收</td>
+</tr>
+<tr>
+<td>研究生汇总与考试</td>
+<td>当前明确不支持，不能把本科公式直接套用</td>
+</tr>
+<tr>
+<td>评教</td>
+<td>有只读任务入口。项目最近一次记录为 HTTP 403，未证实恢复，未提供完整评教操作</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note"><small>统计分母</small>
+<p>示例中两门数字成绩课共 4 学分。一门 2 学分的通过制课程增加已获学分，未进入均分和绩点计算。</p>
+</aside>
+<p><strong>计划。</strong> 先联动成绩页筛选，列出纳入统计的学分和缺失项，确认重修、非数字成绩和缺失绩点的处理。第二步再做本地试算，明确区分原始记录与假设值。沿用上表样例，切换学期后重新计算，清空试算应恢复原结果。研究生与评教按各自数据源单独验收。</p>
+<p>核查位置为 <code>rust/src/campus/catalog.rs</code> 的 <code>credits</code>、<code>evaluations</code>，Login Core 的 <code>academic.rs</code> 中 <code>Summary::calculate</code> 与 <code>summary</code>，以及 <a href="handoff.md">接口复测记录</a>。</p>
+<h3>19　思源学堂课程、课件和作业附件</h3>
+<p><strong>部分具备。</strong> 首页「思源学堂」仍直达作业。校园 → 学堂 → 我的课程已经能进入课程活动、课程作业和提交记录。活动详情可生成附件下载入口，支持保存到设备，当前上限 6 MiB。已有上传与提交作业的确认流程。项目验收记录中，下载课程附件和提交记录缺少可验证样本。</p>
+<p><strong>计划。</strong> 保留快速看作业的路径，让同学能从作业回到对应课程，再看公告、附件和 PDF。优先贯通已有入口，补内嵌预览和明确的超限处理。验收有附件、无附件、超限、权限失效和取消保存。预览与下载不得触发上传或提交。写操作另行授权验收。</p>
+<p>核查位置为 <code>CampusScreen.kt</code> 的快捷入口分支、<code>Operations.kt</code>、<code>rust/src/campus/catalog.rs</code>、<code>presentation.rs</code> 和 <code>actions.rs</code>。</p>
+<h3>12　公告日期、历史、分类与外链</h3>
+<p><strong>部分具备。</strong> 现有七个频道为教务处、学生处、研究生院、网信中心、教务考试、教学通知、竞赛。频道可以切换，教务处内部仍缺细分类。Core 只读取最新列表的同源文章，移动端只传标题和链接，无发布日期或历史翻页。Android 打开时另有四个 HTTPS 主机限制。未取得具体失败链接，尚不能确定是哪一层拦截。</p>
+<p><strong>计划。</strong> 先核对列表是否提供日期、栏目和后续页，再补解析、去重与未知日期降级。用合成页面覆盖跨页重复、合法相对链接、异常跳转、无浏览器和失效链接。只对核实过的来源补规则，验证通过后允许复制链接。不直接放开任意子域和明文跳转。</p>
+<p>核查位置为 Login Core 的 <code>public.rs</code>、<code>catalog.rs</code> 的 <code>notices</code>、<code>CampusTools.kt</code> 与 <code>CampusTool.kt</code>。</p>
+<h3>15　Android 桌面课表、提醒和日历导出</h3>
+<p><strong>建议新增。</strong> 现有首页组件仅在应用内使用，办事中的逾期提醒设置属于门户服务。当前未见 Android 系统桌面组件、课程／考试／作业本地通知或系统日历导出。</p>
+<p><strong>计划。</strong> #02–#04 稳定后，先做离线「下一节课」小组件和用户主动开启的课前提醒，提前 15 分钟作为可调整的初始选项。再扩展周视图、考试与作业提醒、日历导出。验收断网、改课、取消课程、重新开机、通知权限被拒、旧缓存和退出账号，避免重复通知或展示上一个账号的日程。</p>
+<p>第三方慕课、雨课堂、U 校园和智慧树先列入调研。开放接口、授权方式、身份隔离和维护成本未明确前不排期。手动补录截止时间可先覆盖口头作业。</p>
+<p>核查位置为 <code>android/app/src/main/AndroidManifest.xml</code>、<code>HomeWidgets.kt</code>、<code>data/LocalProfile.kt</code> 和校园服务目录。</p>
+<h3>18　图书馆余座、多校区和偏好楼层</h3>
+<p><strong>部分具备。</strong> 发布包地图显示钱学森图书馆，分区卡是容量或座号范围。进入「座位列表」可以切换兴庆、创新港和雁塔，楼层选项会变化。列表支持查询单个分区的空座数量与编号，空座缓存为 30 秒。智能选座有偏好选项，未见默认楼层设置。</p>
+<p><strong>计划。</strong> 先让多校区入口更明显并记住偏好楼层。再按可见分区加载余座与更新时间，只有容量来源可信时才显示总数。未查、失败、已满、数据过期必须可区分。跨校区切换清除旧分区，确认前仍向学校核实座位。其他校区的地图单独确认资源后再排期。</p>
+<p>核查位置为 <code>LibraryBooking.kt</code>、<code>Spaces.kt</code> 的 <code>SeatList</code>、<code>CampusTools.kt</code> 和发布包中的地图资源。发布包验证了校区与楼层切换，独立组件测试验证了模拟空座展示。三校区线上余量尚未核实。</p>
+<h3>13　个人设置、更新检查和本地 APK 返回</h3>
+<p><strong>部分具备。</strong> 原文把多个独立现象放在一起，建议分别关闭或跟进。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>子项</th>
+<th>Preview 29 核查与处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>恢复系统字体</td>
+<td><strong>已验证可关闭。</strong> 标题从 30 sp、450 恢复到 27 sp、700，正文从 19 sp、700 恢复到 15 sp、400</td>
+</tr>
+<tr>
+<td>本地 APK 无文件时无法退出</td>
+<td><strong>未复现。</strong> Android 15 系统文件选择器无可选文件时，系统返回键及边缘返回手势均能回到更新页。抽屉已打开时先关闭抽屉。取消选择未进入安装流程</td>
+</tr>
+<tr>
+<td>更新内容</td>
+<td>检测到新版本后可显示版本说明。进入页面仍需手动检查，没有完整历史日志。建议官方通道进入时检查一次，保留手动重试</td>
+</tr>
+<tr>
+<td>头像与反馈</td>
+<td>头像本身、「更换头像」和「个人头像」均可进入。建议合并重复项。反馈开关行仍缺图标和摘要，授权弹窗已有隐私说明</td>
+</tr>
+<tr>
+<td>模糊滑块</td>
+<td>仍有 29 个中间刻度。作为外观优化评审，保留数值精度</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>验收。</strong> 复测厂商文件管理器、空目录、无可打开文件、手势与按键导航，记录机型、系统版本、选择器名称和返回后所在页面。若可稳定阻断退出，单独升为 P1。应用说明并入 #25。</p>
+<p>核查位置为 <code>ProfileScreen.kt</code>、<code>AppearancePages.kt</code>、<code>FeedbackUi.kt</code> 和 <code>feature/settings/Updates.kt</code> 的 <code>OpenDocument</code> 回调与 <code>BackHandler</code>。</p>
+<h3>17　添加课程的日期、节次与重复周</h3>
+<p><strong>建议新增。</strong> Android 点空白单元格能预填日期和节次，编辑仍用文本框，只改本机单次记录。iOS 本地版已有日期和节次选择器，同样缺按周重复。</p>
+<p><strong>计划。</strong> Android 先补日期和节次选择，再按学期起点支持每周、单周、双周与起止周。明确修改一次、后续或整组。验收跨年、无学期起点、冲突、撤销、刷新、隐藏一次及账号隔离。重复规则生成的课程必须能被 #15 正确更新或取消提醒。</p>
+<p>核查位置为 <code>feature/schedule/CourseEditor.kt</code>、<code>data/CourseEdits.kt</code> 与 <code>ios/App/CourseSheets.swift</code>。</p>
+<h2 id="s5">5. P3 · 扩展与验证</h2>
+<h3>14　全局深色模式</h3>
+<p><strong>建议新增。</strong> Android 使用浅色主题。外观里的「自动／深色／浅色」控制背景上的文字。实测系统开启夜间模式，个人页和登录页仍为浅色。社区网页使用独立样式，不能只切换原生面板颜色。</p>
+<p><strong>计划。</strong> 先评审跟随系统、浅色、深色三种策略，覆盖原生控件、壁纸、玻璃面板、社区与地图。验收冷启动、前后台切换、弹窗和输入框可读性，切换时避免网页白屏闪烁。改动范围跨越多数页面，排在日程与登录之后。</p>
+<p>核查位置为 <code>design/Theme.kt</code>、<code>AppearancePages.kt</code>、<code>CommunityWebView.kt</code> 和 <code>assets/community/chat.css</code>。</p>
+<h3>21　校车、电费、校园跑、考勤与校历</h3>
+<p><strong>部分具备。</strong> 校园目录和原反馈已有明显差异。建议先把现有功能说明清楚，再决定是否增加新数据源。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>已有能力</th>
+<th>仍值得做</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>校车</td>
+<td>按日期查班次、查乘车预约记录</td>
+<td>核实各校区覆盖范围，再按发车时刻筛选并倒计时。没有车辆定位时标明为计划班次</td>
+</tr>
+<tr>
+<td>体育与考勤</td>
+<td>校园跑规则、学期、成绩、跑步记录，课程考勤与打卡明细</td>
+<td>验证学校的有效次数和达标规则，再汇总进度。不能假定已覆盖独立乐跑平台</td>
+</tr>
+<tr>
+<td>加餐券</td>
+<td>已有入口</td>
+<td>核验有效期、无券和加载失败状态</td>
+</tr>
+<tr>
+<td>电费与校历</td>
+<td>未见宿舍余电查询、低电预警或完整官方校历</td>
+<td>先验证数据来源、宿舍绑定与授权，再定是否接入。学期边界不能替代调休和考试周安排</td>
+</tr>
+</tbody>
+</table></div>
+<p>验收用同日已发与未发班次、不同学期及空记录测试。校车、运动和考勤的接口可用性分别记录。核查位置为 <code>rust/src/campus/catalog.rs</code>、<code>presentation.rs</code> 和 <code>CampusScreen.kt</code>。</p>
+<h3>23　脱敏身份、网络诊断与多账号</h3>
+<p><strong>部分具备。</strong> 个人页显示掩码账号，登录时可选身份和通道。校园 → 教务已有个人信息、学籍信息，后者在既有复测中出现认证跳转异常。应用有换网重选路和分阶段错误码，仍缺面向学生的诊断入口、免退出切换通道和多账号管理。</p>
+<p><strong>计划。</strong> 先让用户知道出错环节和下一步，区分设备网络、认证、校园服务与社区代理。只展示可靠结论，无法判断时说明未知。验证校园网切换、未完成门户认证、单站点失败和离线缓存。仅按需显示脱敏身份。切换账号或通道之前，先明确缓存隔离、凭据有效期及待确认操作的处理规则。</p>
+<p>核查位置为 <code>ProfileScreen.kt</code>、<code>data/LocalProfile.kt</code>、<code>rust/src/charon/directory.rs</code> 与 <a href="error-reporting.md">错误上报说明</a>。</p>
+<h3>22　社区缓存、频道未读与返回</h3>
+<p><strong>部分具备。</strong> WebView 确实设置了 <code>LOAD_NO_CACHE</code>。但部分阅读、写作和聊天资源已随包提供，Rust 还为符合条件的 OpenLife 版本化脚本与样式提供会话内缓存，上限为 12 项、合计 4 MiB。系统返回已有网页历史优先逻辑。未见聊天频道未读计数，门户「未读消息数」与社区无关。</p>
+<aside class="note"><small>如何判断缓存有效</small>
+<p>先分别统计安装包提供的资源、会话缓存命中和实际发往网络的请求。只看 WebView 的缓存开关会遗漏前两项。</p>
+</aside>
+<p><strong>计划。</strong> 分别测量冷启动与二次打开的首屏耗时、请求数和缓存命中，定位是网络、页面初始化还是内容请求慢。保留会话隔离。只有确认资源可复用才扩大缓存。未读按账号和频道分别维护，验证切账号不串消息、读后清零，文章、发布页、聊天室均能按预期逐级返回。</p>
+<p>核查位置为 <code>feature/community/CommunityWebView.kt</code>、<code>OpenLifeReader.kt</code>、<code>ChatDocument.kt</code> 与 <code>rust/src/charon/openlife.rs</code>。</p>
+<h3>20　消费趋势、余额预警与充值入口</h3>
+<p><strong>建议新增，依赖 #01。</strong> 已能查询余额、今日和本月至今支出、本月流水及指定日期范围的历史流水。没有消费分类趋势、日均值、低余额提醒和充值或付款码快捷跳转。</p>
+<p><strong>计划。</strong> 先核对完整月份的流水，再做分类与日均值。未识别商户单列，日均明确按已过自然日还是消费日计算。分类合计要能回到相同区间的支出明细。低余额只使用有效新数据，提供开关和去重。充值和付款码等学校确认官方入口后再接入。</p>
+<p>核查位置为 <code>rust/src/campus/tools.rs</code>、<code>catalog.rs</code> 的 <code>transactions</code> 与 <code>data/CampusTools.kt</code>。</p>
+<h3>24　课程评价与往年资料</h3>
+<p><strong>建议新增，先验证关联准确性。</strong> 成绩有课程代码，当前 Android 课表课程主要保留名称、地点、日期和起止节次。社区有文章与聊天入口，未发现课表详情到对应课程评价或资料的稳定关联。</p>
+<p><strong>计划。</strong> 先核对教务课号、学期、授课班及学堂课程 ID 的关系。用同名不同课、同课多教师、重修和缺失课号验证。无法确定时只提供搜索候选。先验证只读资料检索，再决定是否投入评价发布、内容审核和纠错。课程口碑与学校正式评教分开处理。</p>
+<p>核查位置为 <code>rust/src/campus/grades.rs</code>、<code>data/Timetable.kt</code>、<code>data/CourseEdits.kt</code> 和 <code>feature/schedule/CourseDetail.kt</code>。</p>
+<h2 id="s6">6. 已有设置可以解决的需求</h2>
+<h3>09　不需要微课表时可以隐藏</h3>
+<p><strong>建议保留可选组件，关闭这条体验诉求。</strong> 首页 → 组件栏右侧「＋」→ 取消勾选「微课表」→ 完成。Preview 29 发布包实测，切换页面再回来以及重启进程后均保持隐藏，底栏周课表仍可用。组件至少保留一项。</p>
+<p>原文建议全局删除，目前没有足够的使用反馈支持移除其他同学仍可选择的功能。若后续仍有人找不到设置，把入口说明并入 #08。核查位置为 <code>HomeWidgets.kt</code> 的 <code>WidgetPicker</code> 和 <code>HomeScreen.kt</code> 的 <code>widgetTabs</code>。</p>
+<h2 id="s7">7. 实施顺序与发布验收</h2>
+<blockquote class="callout important"><div class="label"><span aria-hidden="true">!</span>先解决共用规则</div>
+<p>同一条流水只判定一次方向，同一组日程只维护一套时间规则。否则即使各页面分别修好，桌面组件、通知和统计仍可能重复原来的错误。</p>
+</blockquote>
+<figure><div class="diagram"><img alt="课表、考试和作业的时间规则需要先统一，首页和系统提醒再复用" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJhcnRpY2xlRGlhZ3JhbSIgd2lkdGg9IjY1MC4zNDM3NSIgY2xhc3M9ImZsb3djaGFydCIgaGVpZ2h0PSIyNjkiIHZpZXdCb3g9IjAgMCA2NTAuMzQzNzUgMjY5IiByb2xlPSJncmFwaGljcy1kb2N1bWVudCBkb2N1bWVudCIgYXJpYS1yb2xlZGVzY3JpcHRpb249ImZsb3djaGFydC12MiI+PHN0eWxlPiNhcnRpY2xlRGlhZ3JhbXtmb250LWZhbWlseTpQaW5nRmFuZyBTQyxzYW5zLXNlcmlmO2ZvbnQtc2l6ZToxNXB4O2ZpbGw6IzIyM2M2MDt9QGtleWZyYW1lcyBlZGdlLWFuaW1hdGlvbi1mcmFtZXtmcm9te3N0cm9rZS1kYXNob2Zmc2V0OjA7fX1Aa2V5ZnJhbWVzIGRhc2h7dG97c3Ryb2tlLWRhc2hvZmZzZXQ6MDt9fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZS1hbmltYXRpb24tc2xvd3tzdHJva2UtZGFzaGFycmF5OjksNSFpbXBvcnRhbnQ7c3Ryb2tlLWRhc2hvZmZzZXQ6OTAwO2FuaW1hdGlvbjpkYXNoIDUwcyBsaW5lYXIgaW5maW5pdGU7c3Ryb2tlLWxpbmVjYXA6cm91bmQ7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZS1hbmltYXRpb24tZmFzdHtzdHJva2UtZGFzaGFycmF5OjksNSFpbXBvcnRhbnQ7c3Ryb2tlLWRhc2hvZmZzZXQ6OTAwO2FuaW1hdGlvbjpkYXNoIDIwcyBsaW5lYXIgaW5maW5pdGU7c3Ryb2tlLWxpbmVjYXA6cm91bmQ7fSNhcnRpY2xlRGlhZ3JhbSAuZXJyb3ItaWNvbntmaWxsOiNmN2Y5ZmI7fSNhcnRpY2xlRGlhZ3JhbSAuZXJyb3ItdGV4dHtmaWxsOiMwODA2MDQ7c3Ryb2tlOiMwODA2MDQ7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZS10aGlja25lc3Mtbm9ybWFse3N0cm9rZS13aWR0aDoxcHg7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZS10aGlja25lc3MtdGhpY2t7c3Ryb2tlLXdpZHRoOjMuNXB4O30jYXJ0aWNsZURpYWdyYW0gLmVkZ2UtcGF0dGVybi1zb2xpZHtzdHJva2UtZGFzaGFycmF5OjA7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZS10aGlja25lc3MtaW52aXNpYmxle3N0cm9rZS13aWR0aDowO2ZpbGw6bm9uZTt9I2FydGljbGVEaWFncmFtIC5lZGdlLXBhdHRlcm4tZGFzaGVke3N0cm9rZS1kYXNoYXJyYXk6Mzt9I2FydGljbGVEaWFncmFtIC5lZGdlLXBhdHRlcm4tZG90dGVke3N0cm9rZS1kYXNoYXJyYXk6Mjt9I2FydGljbGVEaWFncmFtIC5tYXJrZXJ7ZmlsbDojNjE3OTk5O3N0cm9rZTojNjE3OTk5O30jYXJ0aWNsZURpYWdyYW0gLm1hcmtlci5jcm9zc3tzdHJva2U6IzYxNzk5OTt9I2FydGljbGVEaWFncmFtIHN2Z3tmb250LWZhbWlseTpQaW5nRmFuZyBTQyxzYW5zLXNlcmlmO2ZvbnQtc2l6ZToxNXB4O30jYXJ0aWNsZURpYWdyYW0gcHttYXJnaW46MDt9I2FydGljbGVEaWFncmFtIC5sYWJlbHtmb250LWZhbWlseTpQaW5nRmFuZyBTQyxzYW5zLXNlcmlmO2NvbG9yOiMyMjNjNjA7fSNhcnRpY2xlRGlhZ3JhbSAuY2x1c3Rlci1sYWJlbCB0ZXh0e2ZpbGw6IzA4MDYwNDt9I2FydGljbGVEaWFncmFtIC5jbHVzdGVyLWxhYmVsIHNwYW57Y29sb3I6IzA4MDYwNDt9I2FydGljbGVEaWFncmFtIC5jbHVzdGVyLWxhYmVsIHNwYW4gcHtiYWNrZ3JvdW5kLWNvbG9yOnRyYW5zcGFyZW50O30jYXJ0aWNsZURpYWdyYW0gLmxhYmVsIHRleHQsI2FydGljbGVEaWFncmFtIHNwYW57ZmlsbDojMjIzYzYwO2NvbG9yOiMyMjNjNjA7fSNhcnRpY2xlRGlhZ3JhbSAubm9kZSByZWN0LCNhcnRpY2xlRGlhZ3JhbSAubm9kZSBjaXJjbGUsI2FydGljbGVEaWFncmFtIC5ub2RlIGVsbGlwc2UsI2FydGljbGVEaWFncmFtIC5ub2RlIHBvbHlnb24sI2FydGljbGVEaWFncmFtIC5ub2RlIHBhdGh7ZmlsbDojZWRmNWZmO3N0cm9rZTojNjU5OWU3O3N0cm9rZS13aWR0aDoxcHg7fSNhcnRpY2xlRGlhZ3JhbSAucm91Z2gtbm9kZSAubGFiZWwgdGV4dCwjYXJ0aWNsZURpYWdyYW0gLm5vZGUgLmxhYmVsIHRleHQsI2FydGljbGVEaWFncmFtIC5pbWFnZS1zaGFwZSAubGFiZWwsI2FydGljbGVEaWFncmFtIC5pY29uLXNoYXBlIC5sYWJlbHt0ZXh0LWFuY2hvcjptaWRkbGU7fSNhcnRpY2xlRGlhZ3JhbSAubm9kZSAua2F0ZXggcGF0aHtmaWxsOiMwMDA7c3Ryb2tlOiMwMDA7c3Ryb2tlLXdpZHRoOjFweDt9I2FydGljbGVEaWFncmFtIC5yb3VnaC1ub2RlIC5sYWJlbCwjYXJ0aWNsZURpYWdyYW0gLm5vZGUgLmxhYmVsLCNhcnRpY2xlRGlhZ3JhbSAuaW1hZ2Utc2hhcGUgLmxhYmVsLCNhcnRpY2xlRGlhZ3JhbSAuaWNvbi1zaGFwZSAubGFiZWx7dGV4dC1hbGlnbjpjZW50ZXI7fSNhcnRpY2xlRGlhZ3JhbSAubm9kZS5jbGlja2FibGV7Y3Vyc29yOnBvaW50ZXI7fSNhcnRpY2xlRGlhZ3JhbSAucm9vdCAuYW5jaG9yIHBhdGh7ZmlsbDojNjE3OTk5IWltcG9ydGFudDtzdHJva2Utd2lkdGg6MDtzdHJva2U6IzYxNzk5OTt9I2FydGljbGVEaWFncmFtIC5hcnJvd2hlYWRQYXRoe2ZpbGw6IzBiMGIwYjt9I2FydGljbGVEaWFncmFtIC5lZGdlUGF0aHMgLnBhdGh7c3Ryb2tlOiM2MTc5OTk7c3Ryb2tlLXdpZHRoOjFweDt9I2FydGljbGVEaWFncmFtIC5mbG93Y2hhcnQtbGlua3tzdHJva2U6IzYxNzk5OTtmaWxsOm5vbmU7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZUxhYmVse2JhY2tncm91bmQtY29sb3I6I2ViZmFmNDt0ZXh0LWFsaWduOmNlbnRlcjt9I2FydGljbGVEaWFncmFtIC5lZGdlTGFiZWwgcHtiYWNrZ3JvdW5kLWNvbG9yOiNlYmZhZjQ7fSNhcnRpY2xlRGlhZ3JhbSAuZWRnZUxhYmVsIHJlY3R7b3BhY2l0eTowLjU7YmFja2dyb3VuZC1jb2xvcjojZWJmYWY0O2ZpbGw6I2ViZmFmNDt9I2FydGljbGVEaWFncmFtIC5sYWJlbEJrZ3tiYWNrZ3JvdW5kLWNvbG9yOnJnYmEoMjM1LCAyNTAsIDI0NCwgMC41KTt9I2FydGljbGVEaWFncmFtIC5jbHVzdGVyIHJlY3R7ZmlsbDojZjdmOWZiO3N0cm9rZTpoc2woMjEwLCAwJSwgODcuNjQ3MDU4ODIzNSUpO3N0cm9rZS13aWR0aDoxcHg7fSNhcnRpY2xlRGlhZ3JhbSAuY2x1c3RlciB0ZXh0e2ZpbGw6IzA4MDYwNDt9I2FydGljbGVEaWFncmFtIC5jbHVzdGVyIHNwYW57Y29sb3I6IzA4MDYwNDt9I2FydGljbGVEaWFncmFtIC5ub2RlIC5jb2xsYXBzZWQtaW5kaWNhdG9ye2ZpbGw6aHNsKDIxMCwgMCUsIDg3LjY0NzA1ODgyMzUlKTtzdHJva2U6bm9uZTtvcGFjaXR5OjAuNjt9I2FydGljbGVEaWFncmFtIC5ub2RlIC5jb2xsYXBzZWQtc2VwYXJhdG9ye3N0cm9rZTpoc2woMjEwLCAwJSwgODcuNjQ3MDU4ODIzNSUpO3N0cm9rZS13aWR0aDowLjc1cHg7fSNhcnRpY2xlRGlhZ3JhbSBkaXYubWVybWFpZFRvb2x0aXB7cG9zaXRpb246YWJzb2x1dGU7dGV4dC1hbGlnbjpjZW50ZXI7bWF4LXdpZHRoOjIwMHB4O3BhZGRpbmc6MnB4O2ZvbnQtZmFtaWx5OlBpbmdGYW5nIFNDLHNhbnMtc2VyaWY7Zm9udC1zaXplOjEycHg7YmFja2dyb3VuZDojZjdmOWZiO2JvcmRlcjoxcHggc29saWQgaHNsKDIxMCwgMCUsIDg3LjY0NzA1ODgyMzUlKTtib3JkZXItcmFkaXVzOjJweDtwb2ludGVyLWV2ZW50czpub25lO3otaW5kZXg6MTAwO30jYXJ0aWNsZURpYWdyYW0gLmZsb3djaGFydFRpdGxlVGV4dHt0ZXh0LWFuY2hvcjptaWRkbGU7Zm9udC1zaXplOjE4cHg7ZmlsbDojMjIzYzYwO30jYXJ0aWNsZURpYWdyYW0gcmVjdC50ZXh0e2ZpbGw6bm9uZTtzdHJva2Utd2lkdGg6MDt9I2FydGljbGVEaWFncmFtIC5pY29uLXNoYXBlLCNhcnRpY2xlRGlhZ3JhbSAuaW1hZ2Utc2hhcGV7YmFja2dyb3VuZC1jb2xvcjojZWJmYWY0O3RleHQtYWxpZ246Y2VudGVyO30jYXJ0aWNsZURpYWdyYW0gLmljb24tc2hhcGUgcCwjYXJ0aWNsZURpYWdyYW0gLmltYWdlLXNoYXBlIHB7YmFja2dyb3VuZC1jb2xvcjojZWJmYWY0O3BhZGRpbmc6MnB4O30jYXJ0aWNsZURpYWdyYW0gLmljb24tc2hhcGUgLmxhYmVsIHJlY3QsI2FydGljbGVEaWFncmFtIC5pbWFnZS1zaGFwZSAubGFiZWwgcmVjdHtvcGFjaXR5OjAuNTtiYWNrZ3JvdW5kLWNvbG9yOiNlYmZhZjQ7ZmlsbDojZWJmYWY0O30jYXJ0aWNsZURpYWdyYW0gLmxhYmVsLWljb257ZGlzcGxheTppbmxpbmUtYmxvY2s7aGVpZ2h0OjFlbTtvdmVyZmxvdzp2aXNpYmxlO3ZlcnRpY2FsLWFsaWduOi0wLjEyNWVtO30jYXJ0aWNsZURpYWdyYW0gLm5vZGUgLmxhYmVsLWljb24gcGF0aHtmaWxsOmN1cnJlbnRDb2xvcjtzdHJva2U6cmV2ZXJ0O3N0cm9rZS13aWR0aDpyZXZlcnQ7fSNhcnRpY2xlRGlhZ3JhbSAubm9kZSAubmVvLW5vZGV7c3Ryb2tlOiM2NTk5ZTc7fSNhcnRpY2xlRGlhZ3JhbSBbZGF0YS1sb29rPSJuZW8iXS5ub2RlIHJlY3QsI2FydGljbGVEaWFncmFtIFtkYXRhLWxvb2s9Im5lbyJdLmNsdXN0ZXIgcmVjdCwjYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0ubm9kZSBwb2x5Z29ue3N0cm9rZTp1cmwoI2FydGljbGVEaWFncmFtLWdyYWRpZW50KTtmaWx0ZXI6ZHJvcC1zaGFkb3coIDFweCAycHggMnB4IHJnYmEoMTg1LDE4NSwxODUsMSkpO30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0uc3dpbWxhbmUuY2x1c3RlciByZWN0e2ZpbHRlcjpub25lO30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0ubm9kZSBwYXRoe3N0cm9rZTp1cmwoI2FydGljbGVEaWFncmFtLWdyYWRpZW50KTtzdHJva2Utd2lkdGg6MXB4O30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0ubm9kZSAub3V0ZXItcGF0aHtmaWx0ZXI6ZHJvcC1zaGFkb3coIDFweCAycHggMnB4IHJnYmEoMTg1LDE4NSwxODUsMSkpO30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0ubm9kZSAubmVvLWxpbmUgcGF0aHtzdHJva2U6IzY1OTllNztmaWx0ZXI6bm9uZTt9I2FydGljbGVEaWFncmFtIFtkYXRhLWxvb2s9Im5lbyJdLm5vZGUgY2lyY2xle3N0cm9rZTp1cmwoI2FydGljbGVEaWFncmFtLWdyYWRpZW50KTtmaWx0ZXI6ZHJvcC1zaGFkb3coIDFweCAycHggMnB4IHJnYmEoMTg1LDE4NSwxODUsMSkpO30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0ubm9kZSBjaXJjbGUgLnN0YXRlLXN0YXJ0e2ZpbGw6IzAwMDAwMDt9I2FydGljbGVEaWFncmFtIFtkYXRhLWxvb2s9Im5lbyJdLmljb24tc2hhcGUgLmljb257ZmlsbDp1cmwoI2FydGljbGVEaWFncmFtLWdyYWRpZW50KTtmaWx0ZXI6ZHJvcC1zaGFkb3coIDFweCAycHggMnB4IHJnYmEoMTg1LDE4NSwxODUsMSkpO30jYXJ0aWNsZURpYWdyYW0gW2RhdGEtbG9vaz0ibmVvIl0uaWNvbi1zaGFwZSAuaWNvbi1uZW8gcGF0aHtzdHJva2U6dXJsKCNhcnRpY2xlRGlhZ3JhbS1ncmFkaWVudCk7ZmlsdGVyOmRyb3Atc2hhZG93KCAxcHggMnB4IDJweCByZ2JhKDE4NSwxODUsMTg1LDEpKTt9I2FydGljbGVEaWFncmFtIDpyb290ey0tbWVybWFpZC1mb250LWZhbWlseToidHJlYnVjaGV0IG1zIix2ZXJkYW5hLGFyaWFsLHNhbnMtc2VyaWY7fTwvc3R5bGU+PGc+PG1hcmtlciBpZD0iYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLXBvaW50RW5kIiBjbGFzcz0ibWFya2VyIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSI1IiByZWZZPSI1IiBtYXJrZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIG1hcmtlcldpZHRoPSI4IiBtYXJrZXJIZWlnaHQ9IjgiIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTSAwIDAgTCAxMCA1IEwgMCAxMCB6IiBjbGFzcz0iYXJyb3dNYXJrZXJQYXRoIiBzdHlsZT0ic3Ryb2tlLXdpZHRoOiAxOyBzdHJva2UtZGFzaGFycmF5OiAxLCAwOyIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImFydGljbGVEaWFncmFtX2Zsb3djaGFydC12Mi1wb2ludFN0YXJ0IiBjbGFzcz0ibWFya2VyIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSI0LjUiIHJlZlk9IjUiIG1hcmtlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgbWFya2VyV2lkdGg9IjgiIG1hcmtlckhlaWdodD0iOCIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNIDAgNSBMIDEwIDEwIEwgMTAgMCB6IiBjbGFzcz0iYXJyb3dNYXJrZXJQYXRoIiBzdHlsZT0ic3Ryb2tlLXdpZHRoOiAxOyBzdHJva2UtZGFzaGFycmF5OiAxLCAwOyIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImFydGljbGVEaWFncmFtX2Zsb3djaGFydC12Mi1wb2ludEVuZC1tYXJnaW4iIGNsYXNzPSJtYXJrZXIgZmxvd2NoYXJ0LXYyIiB2aWV3Qm94PSIwIDAgMTEuNSAxNCIgcmVmWD0iMTEuNSIgcmVmWT0iNyIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTAuNSIgbWFya2VySGVpZ2h0PSIxNCIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNIDAgMCBMIDExLjUgNyBMIDAgMTQgeiIgY2xhc3M9ImFycm93TWFya2VyUGF0aCIgc3R5bGU9InN0cm9rZS13aWR0aDogMDsgc3Ryb2tlLWRhc2hhcnJheTogMSwgMDsiLz48L21hcmtlcj48bWFya2VyIGlkPSJhcnRpY2xlRGlhZ3JhbV9mbG93Y2hhcnQtdjItcG9pbnRTdGFydC1tYXJnaW4iIGNsYXNzPSJtYXJrZXIgZmxvd2NoYXJ0LXYyIiB2aWV3Qm94PSIwIDAgMTEuNSAxNCIgcmVmWD0iMSIgcmVmWT0iNyIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTEuNSIgbWFya2VySGVpZ2h0PSIxNCIgb3JpZW50PSJhdXRvIj48cG9seWdvbiBwb2ludHM9IjAsNyAxMS41LDE0IDExLjUsMCIgY2xhc3M9ImFycm93TWFya2VyUGF0aCIgc3R5bGU9InN0cm9rZS13aWR0aDogMDsgc3Ryb2tlLWRhc2hhcnJheTogMSwgMDsiLz48L21hcmtlcj48bWFya2VyIGlkPSJhcnRpY2xlRGlhZ3JhbV9mbG93Y2hhcnQtdjItY2lyY2xlRW5kIiBjbGFzcz0ibWFya2VyIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSIxMSIgcmVmWT0iNSIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTEiIG1hcmtlckhlaWdodD0iMTEiIG9yaWVudD0iYXV0byI+PGNpcmNsZSBjeD0iNSIgY3k9IjUiIHI9IjUiIGNsYXNzPSJhcnJvd01hcmtlclBhdGgiIHN0eWxlPSJzdHJva2Utd2lkdGg6IDE7IHN0cm9rZS1kYXNoYXJyYXk6IDEsIDA7Ii8+PC9tYXJrZXI+PG1hcmtlciBpZD0iYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLWNpcmNsZVN0YXJ0IiBjbGFzcz0ibWFya2VyIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSItMSIgcmVmWT0iNSIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTEiIG1hcmtlckhlaWdodD0iMTEiIG9yaWVudD0iYXV0byI+PGNpcmNsZSBjeD0iNSIgY3k9IjUiIHI9IjUiIGNsYXNzPSJhcnJvd01hcmtlclBhdGgiIHN0eWxlPSJzdHJva2Utd2lkdGg6IDE7IHN0cm9rZS1kYXNoYXJyYXk6IDEsIDA7Ii8+PC9tYXJrZXI+PG1hcmtlciBpZD0iYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLWNpcmNsZUVuZC1tYXJnaW4iIGNsYXNzPSJtYXJrZXIgZmxvd2NoYXJ0LXYyIiB2aWV3Qm94PSIwIDAgMTAgMTAiIHJlZlk9IjUiIHJlZlg9IjEyLjI1IiBtYXJrZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIG1hcmtlcldpZHRoPSIxNCIgbWFya2VySGVpZ2h0PSIxNCIgb3JpZW50PSJhdXRvIj48Y2lyY2xlIGN4PSI1IiBjeT0iNSIgcj0iNSIgY2xhc3M9ImFycm93TWFya2VyUGF0aCIgc3R5bGU9InN0cm9rZS13aWR0aDogMDsgc3Ryb2tlLWRhc2hhcnJheTogMSwgMDsiLz48L21hcmtlcj48bWFya2VyIGlkPSJhcnRpY2xlRGlhZ3JhbV9mbG93Y2hhcnQtdjItY2lyY2xlU3RhcnQtbWFyZ2luIiBjbGFzcz0ibWFya2VyIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDEwIDEwIiByZWZYPSItMiIgcmVmWT0iNSIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTQiIG1hcmtlckhlaWdodD0iMTQiIG9yaWVudD0iYXV0byI+PGNpcmNsZSBjeD0iNSIgY3k9IjUiIHI9IjUiIGNsYXNzPSJhcnJvd01hcmtlclBhdGgiIHN0eWxlPSJzdHJva2Utd2lkdGg6IDA7IHN0cm9rZS1kYXNoYXJyYXk6IDEsIDA7Ii8+PC9tYXJrZXI+PG1hcmtlciBpZD0iYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLWNyb3NzRW5kIiBjbGFzcz0ibWFya2VyIGNyb3NzIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDExIDExIiByZWZYPSIxMiIgcmVmWT0iNS4yIiBtYXJrZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIG1hcmtlcldpZHRoPSIxMSIgbWFya2VySGVpZ2h0PSIxMSIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNIDEsMSBsIDksOSBNIDEwLDEgbCAtOSw5IiBjbGFzcz0iYXJyb3dNYXJrZXJQYXRoIiBzdHlsZT0ic3Ryb2tlLXdpZHRoOiAyOyBzdHJva2UtZGFzaGFycmF5OiAxLCAwOyIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImFydGljbGVEaWFncmFtX2Zsb3djaGFydC12Mi1jcm9zc1N0YXJ0IiBjbGFzcz0ibWFya2VyIGNyb3NzIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDExIDExIiByZWZYPSItMSIgcmVmWT0iNS4yIiBtYXJrZXJVbml0cz0idXNlclNwYWNlT25Vc2UiIG1hcmtlcldpZHRoPSIxMSIgbWFya2VySGVpZ2h0PSIxMSIgb3JpZW50PSJhdXRvIj48cGF0aCBkPSJNIDEsMSBsIDksOSBNIDEwLDEgbCAtOSw5IiBjbGFzcz0iYXJyb3dNYXJrZXJQYXRoIiBzdHlsZT0ic3Ryb2tlLXdpZHRoOiAyOyBzdHJva2UtZGFzaGFycmF5OiAxLCAwOyIvPjwvbWFya2VyPjxtYXJrZXIgaWQ9ImFydGljbGVEaWFncmFtX2Zsb3djaGFydC12Mi1jcm9zc0VuZC1tYXJnaW4iIGNsYXNzPSJtYXJrZXIgY3Jvc3MgZmxvd2NoYXJ0LXYyIiB2aWV3Qm94PSIwIDAgMTUgMTUiIHJlZlg9IjE3LjciIHJlZlk9IjcuNSIgbWFya2VyVW5pdHM9InVzZXJTcGFjZU9uVXNlIiBtYXJrZXJXaWR0aD0iMTIiIG1hcmtlckhlaWdodD0iMTIiIG9yaWVudD0iYXV0byI+PHBhdGggZD0iTSAxLDEgTCAxNCwxNCBNIDEsMTQgTCAxNCwxIiBjbGFzcz0iYXJyb3dNYXJrZXJQYXRoIiBzdHlsZT0ic3Ryb2tlLXdpZHRoOiAyLjU7Ii8+PC9tYXJrZXI+PG1hcmtlciBpZD0iYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLWNyb3NzU3RhcnQtbWFyZ2luIiBjbGFzcz0ibWFya2VyIGNyb3NzIGZsb3djaGFydC12MiIgdmlld0JveD0iMCAwIDE1IDE1IiByZWZYPSItMy41IiByZWZZPSI3LjUiIG1hcmtlclVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgbWFya2VyV2lkdGg9IjEyIiBtYXJrZXJIZWlnaHQ9IjEyIiBvcmllbnQ9ImF1dG8iPjxwYXRoIGQ9Ik0gMSwxIEwgMTQsMTQgTSAxLDE0IEwgMTQsMSIgY2xhc3M9ImFycm93TWFya2VyUGF0aCIgc3R5bGU9InN0cm9rZS13aWR0aDogMi41OyBzdHJva2UtZGFzaGFycmF5OiAxLCAwOyIvPjwvbWFya2VyPjxnIGNsYXNzPSJyb290Ij48ZyBjbGFzcz0iY2x1c3RlcnMiLz48ZyBjbGFzcz0iZWRnZVBhdGhzIj48cGF0aCBkPSJNMTg0LjY2NCw1My4zNDNMNzIuNzk3LDg0TDcyLjc5NywxMDUiIGlkPSJhcnRpY2xlRGlhZ3JhbS1MX0FfQl8wIiBjbGFzcz0iZWRnZS10aGlja25lc3Mtbm9ybWFsIGVkZ2UtcGF0dGVybi1zb2xpZCBlZGdlLXRoaWNrbmVzcy1ub3JtYWwgZWRnZS1wYXR0ZXJuLXNvbGlkIGZsb3djaGFydC1saW5rIiBzdHlsZT0iOyIgZGF0YS1lZGdlPSJ0cnVlIiBkYXRhLWV0PSJlZGdlIiBkYXRhLWlkPSJMX0FfQl8wIiBkYXRhLXBvaW50cz0iVzNzaWVDSTZNVGcwTGpZMk5EQTJNalVzSW5raU9qVXpMak0wTWpnM09UVTFNakk1TlRjMU5uMHNleUo0SWpvM01pNDNPVFk0TnpVc0lua2lPamcwZlN4N0luZ2lPamN5TGpjNU5qZzNOU3dpZVNJNk1UQTVmVjA9IiBkYXRhLWxvb2s9ImNsYXNzaWMiIG1hcmtlci1lbmQ9InVybCgjYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLXBvaW50RW5kKSIvPjxwYXRoIGQ9Ik0yNTcuMDcsNTlMMjU3LjA3LDg0TDI1Ny4wNywxMDUiIGlkPSJhcnRpY2xlRGlhZ3JhbS1MX0FfQ18wIiBjbGFzcz0iZWRnZS10aGlja25lc3Mtbm9ybWFsIGVkZ2UtcGF0dGVybi1zb2xpZCBlZGdlLXRoaWNrbmVzcy1ub3JtYWwgZWRnZS1wYXR0ZXJuLXNvbGlkIGZsb3djaGFydC1saW5rIiBzdHlsZT0iOyIgZGF0YS1lZGdlPSJ0cnVlIiBkYXRhLWV0PSJlZGdlIiBkYXRhLWlkPSJMX0FfQ18wIiBkYXRhLXBvaW50cz0iVzNzaWVDSTZNalUzTGpBM01ETXhNalVzSW5raU9qVTVmU3g3SW5naU9qSTFOeTR3TnpBek1USTFMQ0o1SWpvNE5IMHNleUo0SWpveU5UY3VNRGN3TXpFeU5Td2llU0k2TVRBNWZWMD0iIGRhdGEtbG9vaz0iY2xhc3NpYyIgbWFya2VyLWVuZD0idXJsKCNhcnRpY2xlRGlhZ3JhbV9mbG93Y2hhcnQtdjItcG9pbnRFbmQpIi8+PHBhdGggZD0iTTMxMS40NDksNTlMMzY0Ljc2Miw4NEw0MDkuOTQyLDEwNy4xNzQiIGlkPSJhcnRpY2xlRGlhZ3JhbS1MX0FfRF8wIiBjbGFzcz0iZWRnZS10aGlja25lc3Mtbm9ybWFsIGVkZ2UtcGF0dGVybi1zb2xpZCBlZGdlLXRoaWNrbmVzcy1ub3JtYWwgZWRnZS1wYXR0ZXJuLXNvbGlkIGZsb3djaGFydC1saW5rIiBzdHlsZT0iOyIgZGF0YS1lZGdlPSJ0cnVlIiBkYXRhLWV0PSJlZGdlIiBkYXRhLWlkPSJMX0FfRF8wIiBkYXRhLXBvaW50cz0iVzNzaWVDSTZNekV4TGpRME9URTBNVE01T0RVeE5EZ3NJbmtpT2pVNWZTeDdJbmdpT2pNMk5DNDNOakUzTVRnM05Td2llU0k2T0RSOUxIc2llQ0k2TkRFekxqVXdNRGc0T1RVME1qQTNPVElzSW5raU9qRXdPWDFkIiBkYXRhLWxvb2s9ImNsYXNzaWMiIG1hcmtlci1lbmQ9InVybCgjYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLXBvaW50RW5kKSIvPjxwYXRoIGQ9Ik00NzMuOTc3LDU5TDQ3My45NzcsODRMNDY5LjQ4MywxMDUuMDg4IiBpZD0iYXJ0aWNsZURpYWdyYW0tTF9FX0RfMCIgY2xhc3M9ImVkZ2UtdGhpY2tuZXNzLW5vcm1hbCBlZGdlLXBhdHRlcm4tc29saWQgZWRnZS10aGlja25lc3Mtbm9ybWFsIGVkZ2UtcGF0dGVybi1zb2xpZCBmbG93Y2hhcnQtbGluayIgc3R5bGU9IjsiIGRhdGEtZWRnZT0idHJ1ZSIgZGF0YS1ldD0iZWRnZSIgZGF0YS1pZD0iTF9FX0RfMCIgZGF0YS1wb2ludHM9Ilczc2llQ0k2TkRjekxqazNOalUyTWpVc0lua2lPalU1ZlN4N0luZ2lPalEzTXk0NU56WTFOakkxTENKNUlqbzROSDBzZXlKNElqbzBOamd1TmpRNE9UYzRPVFl3TXprMk1EVXNJbmtpT2pFd09YMWQiIGRhdGEtbG9vaz0iY2xhc3NpYyIgbWFya2VyLWVuZD0idXJsKCNhcnRpY2xlRGlhZ3JhbV9mbG93Y2hhcnQtdjItcG9pbnRFbmQpIi8+PHBhdGggZD0iTTQxMi40NTcsMTYwTDM2Mi42OTUsMTg1TDM2Mi42OTUsMjA2IiBpZD0iYXJ0aWNsZURpYWdyYW0tTF9EX0ZfMCIgY2xhc3M9ImVkZ2UtdGhpY2tuZXNzLW5vcm1hbCBlZGdlLXBhdHRlcm4tc29saWQgZWRnZS10aGlja25lc3Mtbm9ybWFsIGVkZ2UtcGF0dGVybi1zb2xpZCBmbG93Y2hhcnQtbGluayIgc3R5bGU9IjsiIGRhdGEtZWRnZT0idHJ1ZSIgZGF0YS1ldD0iZWRnZSIgZGF0YS1pZD0iTF9EX0ZfMCIgZGF0YS1wb2ludHM9Ilczc2llQ0k2TkRFeUxqUTFOelExTmpZNE16RTJPRE1zSW5raU9qRTJNSDBzZXlKNElqb3pOakl1TmprMU16RXlOU3dpZVNJNk1UZzFmU3g3SW5naU9qTTJNaTQyT1RVek1USTFMQ0o1SWpveU1UQjlYUT09IiBkYXRhLWxvb2s9ImNsYXNzaWMiIG1hcmtlci1lbmQ9InVybCgjYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLXBvaW50RW5kKSIvPjxwYXRoIGQ9Ik01MTMuOTcyLDE2MEw1NjMuNzM0LDE4NUw1NjMuNzM0LDIwNiIgaWQ9ImFydGljbGVEaWFncmFtLUxfRF9HXzAiIGNsYXNzPSJlZGdlLXRoaWNrbmVzcy1ub3JtYWwgZWRnZS1wYXR0ZXJuLXNvbGlkIGVkZ2UtdGhpY2tuZXNzLW5vcm1hbCBlZGdlLXBhdHRlcm4tc29saWQgZmxvd2NoYXJ0LWxpbmsiIHN0eWxlPSI7IiBkYXRhLWVkZ2U9InRydWUiIGRhdGEtZXQ9ImVkZ2UiIGRhdGEtaWQ9IkxfRF9HXzAiIGRhdGEtcG9pbnRzPSJXM3NpZUNJNk5URXpMamszTWpJek1EZ3hOamd6TVRjc0lua2lPakUyTUgwc2V5SjRJam8xTmpNdU56TTBNemMxTENKNUlqb3hPRFY5TEhzaWVDSTZOVFl6TGpjek5ETTNOU3dpZVNJNk1qRXdmVjA9IiBkYXRhLWxvb2s9ImNsYXNzaWMiIG1hcmtlci1lbmQ9InVybCgjYXJ0aWNsZURpYWdyYW1fZmxvd2NoYXJ0LXYyLXBvaW50RW5kKSIvPjwvZz48ZyBjbGFzcz0iZWRnZUxhYmVscyI+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0FfQl8wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0FfQ18wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0FfRF8wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0VfRF8wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0RfRl8wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PGcgY2xhc3M9ImVkZ2VMYWJlbCI+PGcgY2xhc3M9ImxhYmVsIiBkYXRhLWlkPSJMX0RfR18wIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAwKSI+PHRleHQgeT0iLTEwLjEiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIi8+PC90ZXh0PjwvZz48L2c+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48L2c+PC9nPjxnIGNsYXNzPSJub2RlcyI+PGcgY2xhc3M9Im5vZGUgZGVmYXVsdCIgaWQ9ImFydGljbGVEaWFncmFtLWZsb3djaGFydC1BLTAiIGRhdGEtbG9vaz0iY2xhc3NpYyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjU3LjA3MDMxMjUsIDMzLjUpIj48cmVjdCBjbGFzcz0iYmFzaWMgbGFiZWwtY29udGFpbmVyIiBzdHlsZT0iIiB4PSItNzIuNDA2MjUiIHk9Ii0yNS41IiB3aWR0aD0iMTQ0LjgxMjUiIGhlaWdodD0iNTEiLz48ZyBjbGFzcz0ibGFiZWwiIHN0eWxlPSIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAsIC0xMC41KSI+PHJlY3QvPjxnPjxyZWN0IGNsYXNzPSJiYWNrZ3JvdW5kIiBzdHlsZT0ic3Ryb2tlOiBub25lIi8+PHRleHQgeT0iLTEwLjEiIHN0eWxlPSIiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIj48dHNwYW4gZm9udC1zdHlsZT0ibm9ybWFsIiBjbGFzcz0idGV4dC1pbm5lci10c3BhbiIgZm9udC13ZWlnaHQ9Im5vcm1hbCI+MDI8L3RzcGFuPjx0c3BhbiBmb250LXN0eWxlPSJub3JtYWwiIGNsYXNzPSJ0ZXh0LWlubmVyLXRzcGFuIiBmb250LXdlaWdodD0ibm9ybWFsIj4g6K++56iL54q25oCBPC90c3Bhbj48L3RzcGFuPjwvdGV4dD48L2c+PC9nPjwvZz48ZyBjbGFzcz0ibm9kZSBkZWZhdWx0IiBpZD0iYXJ0aWNsZURpYWdyYW0tZmxvd2NoYXJ0LUItMSIgZGF0YS1sb29rPSJjbGFzc2ljIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg3Mi43OTY4NzUsIDEzNC41KSI+PHJlY3QgY2xhc3M9ImJhc2ljIGxhYmVsLWNvbnRhaW5lciIgc3R5bGU9IiIgeD0iLTY0Ljc5Njg3NSIgeT0iLTI1LjUiIHdpZHRoPSIxMjkuNTkzNzUiIGhlaWdodD0iNTEiLz48ZyBjbGFzcz0ibGFiZWwiIHN0eWxlPSIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAsIC0xMC41KSI+PHJlY3QvPjxnPjxyZWN0IGNsYXNzPSJiYWNrZ3JvdW5kIiBzdHlsZT0ic3Ryb2tlOiBub25lIi8+PHRleHQgeT0iLTEwLjEiIHN0eWxlPSIiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIj48dHNwYW4gZm9udC1zdHlsZT0ibm9ybWFsIiBjbGFzcz0idGV4dC1pbm5lci10c3BhbiIgZm9udC13ZWlnaHQ9Im5vcm1hbCI+MDY8L3RzcGFuPjx0c3BhbiBmb250LXN0eWxlPSJub3JtYWwiIGNsYXNzPSJ0ZXh0LWlubmVyLXRzcGFuIiBmb250LXdlaWdodD0ibm9ybWFsIj4g5pe26Ze06L20PC90c3Bhbj48L3RzcGFuPjwvdGV4dD48L2c+PC9nPjwvZz48ZyBjbGFzcz0ibm9kZSBkZWZhdWx0IiBpZD0iYXJ0aWNsZURpYWdyYW0tZmxvd2NoYXJ0LUMtMyIgZGF0YS1sb29rPSJjbGFzc2ljIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNTcuMDcwMzEyNSwgMTM0LjUpIj48cmVjdCBjbGFzcz0iYmFzaWMgbGFiZWwtY29udGFpbmVyIiBzdHlsZT0iIiB4PSItNjkuNDc2NTYyNSIgeT0iLTI1LjUiIHdpZHRoPSIxMzguOTUzMTI1IiBoZWlnaHQ9IjUxIi8+PGcgY2xhc3M9ImxhYmVsIiBzdHlsZT0iIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAtMTAuNSkiPjxyZWN0Lz48Zz48cmVjdCBjbGFzcz0iYmFja2dyb3VuZCIgc3R5bGU9InN0cm9rZTogbm9uZSIvPjx0ZXh0IHk9Ii0xMC4xIiBzdHlsZT0iIj48dHNwYW4gY2xhc3M9InRleHQtb3V0ZXItdHNwYW4gcm93IiB4PSIwIiB5PSItMC4xZW0iIGR5PSIxLjFlbSI+PHRzcGFuIGZvbnQtc3R5bGU9Im5vcm1hbCIgY2xhc3M9InRleHQtaW5uZXItdHNwYW4iIGZvbnQtd2VpZ2h0PSJub3JtYWwiPjExPC90c3Bhbj48dHNwYW4gZm9udC1zdHlsZT0ibm9ybWFsIiBjbGFzcz0idGV4dC1pbm5lci10c3BhbiIgZm9udC13ZWlnaHQ9Im5vcm1hbCI+IOaVmeWupOiKguasoTwvdHNwYW4+PC90c3Bhbj48L3RleHQ+PC9nPjwvZz48L2c+PGcgY2xhc3M9Im5vZGUgZGVmYXVsdCIgaWQ9ImFydGljbGVEaWFncmFtLWZsb3djaGFydC1ELTUiIGRhdGEtbG9vaz0iY2xhc3NpYyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDYzLjIxNDg0Mzc1LCAxMzQuNSkiPjxyZWN0IGNsYXNzPSJiYXNpYyBsYWJlbC1jb250YWluZXIiIHN0eWxlPSIiIHg9Ii03NS45MDYyNSIgeT0iLTI1LjUiIHdpZHRoPSIxNTEuODEyNSIgaGVpZ2h0PSI1MSIvPjxnIGNsYXNzPSJsYWJlbCIgc3R5bGU9IiIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgLTEwLjUpIj48cmVjdC8+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48dGV4dCB5PSItMTAuMSIgc3R5bGU9IiI+PHRzcGFuIGNsYXNzPSJ0ZXh0LW91dGVyLXRzcGFuIHJvdyIgeD0iMCIgeT0iLTAuMWVtIiBkeT0iMS4xZW0iPjx0c3BhbiBmb250LXN0eWxlPSJub3JtYWwiIGNsYXNzPSJ0ZXh0LWlubmVyLXRzcGFuIiBmb250LXdlaWdodD0ibm9ybWFsIj7nu5/kuIDml6XnqIvpobrluo88L3RzcGFuPjwvdHNwYW4+PC90ZXh0PjwvZz48L2c+PC9nPjxnIGNsYXNzPSJub2RlIGRlZmF1bHQiIGlkPSJhcnRpY2xlRGlhZ3JhbS1mbG93Y2hhcnQtRS02IiBkYXRhLWxvb2s9ImNsYXNzaWMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQ3My45NzY1NjI1LCAzMy41KSI+PHJlY3QgY2xhc3M9ImJhc2ljIGxhYmVsLWNvbnRhaW5lciIgc3R5bGU9IiIgeD0iLTk0LjUiIHk9Ii0yNS41IiB3aWR0aD0iMTg5IiBoZWlnaHQ9IjUxIi8+PGcgY2xhc3M9ImxhYmVsIiBzdHlsZT0iIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwLCAtMTAuNSkiPjxyZWN0Lz48Zz48cmVjdCBjbGFzcz0iYmFja2dyb3VuZCIgc3R5bGU9InN0cm9rZTogbm9uZSIvPjx0ZXh0IHk9Ii0xMC4xIiBzdHlsZT0iIj48dHNwYW4gY2xhc3M9InRleHQtb3V0ZXItdHNwYW4gcm93IiB4PSIwIiB5PSItMC4xZW0iIGR5PSIxLjFlbSI+PHRzcGFuIGZvbnQtc3R5bGU9Im5vcm1hbCIgY2xhc3M9InRleHQtaW5uZXItdHNwYW4iIGZvbnQtd2VpZ2h0PSJub3JtYWwiPjAzPC90c3Bhbj48dHNwYW4gZm9udC1zdHlsZT0ibm9ybWFsIiBjbGFzcz0idGV4dC1pbm5lci10c3BhbiIgZm9udC13ZWlnaHQ9Im5vcm1hbCI+IOiAg+ivleS4jjwvdHNwYW4+PHRzcGFuIGZvbnQtc3R5bGU9Im5vcm1hbCIgY2xhc3M9InRleHQtaW5uZXItdHNwYW4iIGZvbnQtd2VpZ2h0PSJub3JtYWwiPiAwNDwvdHNwYW4+PHRzcGFuIGZvbnQtc3R5bGU9Im5vcm1hbCIgY2xhc3M9InRleHQtaW5uZXItdHNwYW4iIGZvbnQtd2VpZ2h0PSJub3JtYWwiPiDkvZzkuJo8L3RzcGFuPjwvdHNwYW4+PC90ZXh0PjwvZz48L2c+PC9nPjxnIGNsYXNzPSJub2RlIGRlZmF1bHQiIGlkPSJhcnRpY2xlRGlhZ3JhbS1mbG93Y2hhcnQtRi05IiBkYXRhLWxvb2s9ImNsYXNzaWMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDM2Mi42OTUzMTI1LCAyMzUuNSkiPjxyZWN0IGNsYXNzPSJiYXNpYyBsYWJlbC1jb250YWluZXIiIHN0eWxlPSIiIHg9Ii03Mi40Mjk2ODc1IiB5PSItMjUuNSIgd2lkdGg9IjE0NC44NTkzNzUiIGhlaWdodD0iNTEiLz48ZyBjbGFzcz0ibGFiZWwiIHN0eWxlPSIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDAsIC0xMC41KSI+PHJlY3QvPjxnPjxyZWN0IGNsYXNzPSJiYWNrZ3JvdW5kIiBzdHlsZT0ic3Ryb2tlOiBub25lIi8+PHRleHQgeT0iLTEwLjEiIHN0eWxlPSIiPjx0c3BhbiBjbGFzcz0idGV4dC1vdXRlci10c3BhbiByb3ciIHg9IjAiIHk9Ii0wLjFlbSIgZHk9IjEuMWVtIj48dHNwYW4gZm9udC1zdHlsZT0ibm9ybWFsIiBjbGFzcz0idGV4dC1pbm5lci10c3BhbiIgZm9udC13ZWlnaHQ9Im5vcm1hbCI+MDg8L3RzcGFuPjx0c3BhbiBmb250LXN0eWxlPSJub3JtYWwiIGNsYXNzPSJ0ZXh0LWlubmVyLXRzcGFuIiBmb250LXdlaWdodD0ibm9ybWFsIj4g6aaW6aG16YCf6KeIPC90c3Bhbj48L3RzcGFuPjwvdGV4dD48L2c+PC9nPjwvZz48ZyBjbGFzcz0ibm9kZSBkZWZhdWx0IiBpZD0iYXJ0aWNsZURpYWdyYW0tZmxvd2NoYXJ0LUctMTEiIGRhdGEtbG9vaz0iY2xhc3NpYyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTYzLjczNDM3NSwgMjM1LjUpIj48cmVjdCBjbGFzcz0iYmFzaWMgbGFiZWwtY29udGFpbmVyIiBzdHlsZT0iIiB4PSItNzguNjA5Mzc1IiB5PSItMjUuNSIgd2lkdGg9IjE1Ny4yMTg3NSIgaGVpZ2h0PSI1MSIvPjxnIGNsYXNzPSJsYWJlbCIgc3R5bGU9IiIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCwgLTEwLjUpIj48cmVjdC8+PGc+PHJlY3QgY2xhc3M9ImJhY2tncm91bmQiIHN0eWxlPSJzdHJva2U6IG5vbmUiLz48dGV4dCB5PSItMTAuMSIgc3R5bGU9IiI+PHRzcGFuIGNsYXNzPSJ0ZXh0LW91dGVyLXRzcGFuIHJvdyIgeD0iMCIgeT0iLTAuMWVtIiBkeT0iMS4xZW0iPjx0c3BhbiBmb250LXN0eWxlPSJub3JtYWwiIGNsYXNzPSJ0ZXh0LWlubmVyLXRzcGFuIiBmb250LXdlaWdodD0ibm9ybWFsIj4xNTwvdHNwYW4+PHRzcGFuIGZvbnQtc3R5bGU9Im5vcm1hbCIgY2xhc3M9InRleHQtaW5uZXItdHNwYW4iIGZvbnQtd2VpZ2h0PSJub3JtYWwiPiDnu4Tku7bkuI7mj5DphpI8L3RzcGFuPjwvdHNwYW4+PC90ZXh0PjwvZz48L2c+PC9nPjwvZz48L2c+PC9nPjxkZWZzPjxmaWx0ZXIgaWQ9ImFydGljbGVEaWFncmFtLWRyb3Atc2hhZG93IiBoZWlnaHQ9IjEzMCUiIHdpZHRoPSIxMzAlIj48ZmVEcm9wU2hhZG93IGR4PSI0IiBkeT0iNCIgc3RkRGV2aWF0aW9uPSIwIiBmbG9vZC1vcGFjaXR5PSIwLjA2IiBmbG9vZC1jb2xvcj0iIzAwMDAwMCIvPjwvZmlsdGVyPjwvZGVmcz48ZGVmcz48ZmlsdGVyIGlkPSJhcnRpY2xlRGlhZ3JhbS1kcm9wLXNoYWRvdy1zbWFsbCIgaGVpZ2h0PSIxNTAlIiB3aWR0aD0iMTUwJSI+PGZlRHJvcFNoYWRvdyBkeD0iMiIgZHk9IjIiIHN0ZERldmlhdGlvbj0iMCIgZmxvb2Qtb3BhY2l0eT0iMC4wNiIgZmxvb2QtY29sb3I9IiMwMDAwMDAiLz48L2ZpbHRlcj48L2RlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJhcnRpY2xlRGlhZ3JhbS1ncmFkaWVudCIgZ3JhZGllbnRVbml0cz0ib2JqZWN0Qm91bmRpbmdCb3giIHgxPSIwJSIgeTE9IjAlIiB4Mj0iMTAwJSIgeTI9IjAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjNjU5OWU3IiBzdG9wLW9wYWNpdHk9IjEiLz48c3RvcCBvZmZzZXQ9IjEwMCUiIHN0b3AtY29sb3I9ImhzbCgxNTYsIDIwJSwgODUuMDk4MDM5MjE1NyUpIiBzdG9wLW9wYWNpdHk9IjEiLz48L2xpbmVhckdyYWRpZW50Pjwvc3ZnPg=="/></div><figcaption>课表、考试和作业的时间规则需要先统一，首页和系统提醒再复用</figcaption></figure>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>批次</th>
+<th>建议交付</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一批</td>
+<td>01、02 与 25 的核心回归</td>
+<td>日月金额与明细一致。未公布时间的节次不显示实时高亮。两端共享逻辑同步验证</td>
+</tr>
+<tr>
+<td>第二批</td>
+<td>03、04、05、10、07、11</td>
+<td>两处日程顺序一致，重试不重复提交，切页不误取消，跨周和教室查询均有明确状态</td>
+</tr>
+<tr>
+<td>第三批</td>
+<td>06、08、16、19、12，然后 15、18、13、17</td>
+<td>先打通已有入口。新组件以单次课程起步，循环课上线时再加入例外同步。每项独立验收</td>
+</tr>
+<tr>
+<td>后续</td>
+<td>14、21、23、22、20、24</td>
+<td>分别核实适配量、数据源、账号隔离、性能瓶颈、统计口径和课程映射。条件未满足的子项暂缓</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>可以并行推进的工作。</strong> #05 与 #10 共用一次登录状态回归。#25 的说明页与 WebView 复测可以独立进行。#13 的机型复现不必等待个人页改版。涉及界面变化的条目先用独立原型和截图评审，具体方案确认并获准实现后再动正式界面。</p>
+<p><strong>建议的发布检查。</strong> 每个修复保留一个能复现旧行为的合成样本和一个保护已有功能的反例。Android 覆盖窄屏、大字号、横屏和实体手机，涉及共享数据的项目同步核对 iOS。用离线数据验收逻辑，学校接口可用性另记结果。登录、预约、提交和支付相关验证不得用自动重放代替确认。</p>
+<h2 id="s8">8. Preview 29 核查依据和未验证范围</h2>
+<aside class="note"><small>为什么有些条目与旧表不同</small>
+<p>仓库早期页面核对表仍把校车和课程活动列作待接。此次以 Preview 29 可见入口、当前实际路由及对应测试为准。入口存在不能证明所有学校接口已恢复。</p>
+</aside>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>证据</th>
+<th>本轮完成的核查</th>
+<th>结论边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>发布包</td>
+<td>本地归档 APK 与构建输出均为 26,116,799 字节，SHA-256 与 Preview 29 发布记录一致</td>
+<td>基于本地已发布版本，未重新请求官网</td>
+</tr>
+<tr>
+<td>Android 15 模拟器</td>
+<td>独立实例核查更新、空文件选择器、字体、横屏和夜间模式。使用离线合成会话复核首页、教学周、微课表、学堂、成绩与图书馆</td>
+<td>校园页面使用模拟数据，三校区切换仅验证入口与楼层变化</td>
+</tr>
+<tr>
+<td>Android 源码副本</td>
+<td>8 项本轮专项检查和 4 项原有测试通过，包含倒序输入、时区、标题缺失、登录清空、周次、组件隐藏、教室与列表分馆</td>
+<td>测试副本未载入私有地图。模拟坐标点击未切换弹层选项，改用语义点击。发布包已实际点击并重启核实</td>
+</tr>
+<tr>
+<td>共享 Rust</td>
+<td>离线回归 40 项通过，跳过公网目录测速。另对 9 组交易输入执行方向与日月汇总核查，调用 Core 的成绩汇总函数验证分母</td>
+<td>交易核查在独立程序中复用当前源码的判定函数和汇总表达式，未访问真实账单</td>
+</tr>
+<tr>
+<td>iOS 与学校服务</td>
+<td>初次核查对照 Swift 源码和项目已有验收记录</td>
+<td>初次核查未验证真机、研究生账号、写操作或原反馈机型。补充的作息依据和离线测试见第 9 节</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>如何解读测试通过。</strong> 初次专项检查记录的是 Preview 29 的行为。例如，输入倒序考试后确认列表保留倒序，说明问题可复现。修复完成后应将期望改成最近一场优先，再做发布回归。</p>
+<p><strong>仍需核实。</strong> 特殊教学安排及第 11–16 节的时间仍待确认。公告缺少日期和跨域跳转的具体来源，以及原机型的文件选择器返回行为，仍需复测。学校服务复核只记录接口状态和脱敏结论，不保存账号、原始流水或真实课程内容。</p>
+<p>源码路径以 <a href="../android/app/src/main/java/cn/xjtu/launcher/">Android 主源码</a>、<a href="../rust/src/campus/">Rust 校园服务</a> 和 <a href="../ios/App/">iOS 应用</a> 为基准。Login Core 路径相对同级 Olympus 的 <code>xjtu-login-core/src/service/</code>。构建与版本信息见 <a href="../README.md">README</a>、<a href="handoff.md">移动端交接</a> 和 <a href="android-updates.md">Android 更新说明</a>。</p>
+<p>本地复核材料位于 <code>~/Developer/Task_List/XJTU-Launcher-Mobile/preview-29-feedback/</code>。目录内的 <code>README.md</code> 按原编号索引 22 张模拟器截图、测试结果和计算样例。</p>
+<h2 id="s9">9. 首批修复进度与剩余验收</h2>
+<p><strong>12 月 28 日更新 · <a href="https://xjtu-launcher.cn/android/">Android Preview 31</a> 与 <a href="https://xjtu-launcher.cn/ios/">iOS Preview 5</a> 已发布。</strong> 这次继续修复首批反馈中跨午夜、离线重试和横屏操作的问题。下表按原编号列出复现条件和验证结果。</p>
+<aside class="note"><small>如何读进度</small>
+<p>以下结论基于合成数据、两端自动化测试及模拟器操作。还需在真实校园环境验证学校数据与设备兼容性。第 25 项的长时间稳定性仍未验收。</p>
+</aside>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>原反馈</th>
+<th>复现条件</th>
+<th>本版结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 · 01 账单</td>
+<td>12 月 31 日发起查询，元旦收到上月 27.70 元的合成账单</td>
+<td>两端重新读取一次，元旦无交易时支出显示 0 元。再次收到旧日期就提示刷新</td>
+</tr>
+<tr>
+<td>P0 · 02 课表</td>
+<td>Android 停在周日跨到周一，或在周课表点选其他日期</td>
+<td>查看今天时跟到新一周，手选日期不被覆盖。点日期进入该日日程，普通回首页仍回今天</td>
+</tr>
+<tr>
+<td>P1 · 07 跨周同步</td>
+<td>刚同步成功就手动刷新失败，再次打开同一周</td>
+<td>两端保留可用课表并允许重试。Android 收到缺时间戳的数据或读取第七个较旧离线周时，仍保留当前周</td>
+</tr>
+<tr>
+<td>P1 · 10 导航</td>
+<td>小屏横向打开「我的」，进入头像设置再返回</td>
+<td>两端账号信息上下排列，Android 设置页滚动时仍保留返回入口</td>
+</tr>
+<tr>
+<td>P1 · 11 空闲教室</td>
+<td>Android 手选未来日期和节次后跨过零点</td>
+<td>日期仍在七天内就保留手选条件，过期后才回到当天</td>
+</tr>
+<tr>
+<td>P1 · 25 回归</td>
+<td>覆盖安装、旋转、放大字号及多尺寸实测</td>
+<td>Android 30 覆盖升级到 31 保留偏好。iPhone 17、iPhone SE 第三代、iPad A16 模拟器均通过 7 项横屏流程</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>本次验证。</strong> 共享 Rust 通过 53 项。Android 通过 117 项离线测试和 1 项发布后更新测试。iPhone 17 通过 16 项离线流程和 1 项发布后更新检查。另用构建号 4 的上版界面验证了更新提示。Android 29、30 可发现 31，iOS 4 可发现 5，当前版本不重复提示。官网与下载镜像均已回下载比对。合成账单验证了跨月计算，真实交易对账、实体设备长期内存和 iOS 自签升级仍待实测。</p>
+<p><strong>12 月 27 日首版 · Android Preview 30 与 iOS Preview 4。</strong> 两项 P0 和七项 P1 均已接入两端。编号对应原始反馈，范围按本次确认的首批改动划分。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>优先级与反馈</th>
+<th>本轮实现及已核对的行为</th>
+<th>还需验证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 · 01 账单</td>
+<td>二维码支付按扣款计算。退款和充值标正号，方向不明时标待核实。支出汇总缺失时单独提示，保留可用流水</td>
+<td>校园卡真实交易类型、跨月对账</td>
+</tr>
+<tr>
+<td>P0 · 02 课表</td>
+<td>周课表和微课表按同一份作息，标出上课中或下一节。支持连堂、同节多课、手动改课及前台恢复</td>
+<td>真机长期待机后跨节，非标准节次和特殊调课</td>
+</tr>
+<tr>
+<td>P1 · 03 考试</td>
+<td>首页和校园按同一规则排序，优先显示进行中和最近待考。日期待定单列，已结束可展开。横屏并排查看列表与考场、座位</td>
+<td>学校真实的补考、缓考和临时考场变更</td>
+</tr>
+<tr>
+<td>P1 · 04 作业</td>
+<td>两个入口都显示课程和截止时间。同名作业分开保留，精确到毫秒判断 48 小时临期。时间待定与已过截止分开，提交结果以课程页面为准</td>
+<td>真实课程数据缺失或补发的情况</td>
+</tr>
+<tr>
+<td>P1 · 05 登录</td>
+<td>网络失败后可在本页重试或换通道，支持密码显隐及键盘下一步。切换账号、确认退出、离开页面或成功登录时清除临时输入</td>
+<td>真机密码管理器、学校多次验证及线路切换</td>
+</tr>
+<tr>
+<td>P1 · 10 导航</td>
+<td>一级页面横屏使用侧栏，二级页面让出导航区域。从首页和校园进入服务后各自返回原入口。取消验证前需确认，旋转时保留当前输入</td>
+<td>真实会话回到后台后的状态恢复</td>
+</tr>
+<tr>
+<td>P1 · 07 切周</td>
+<td>按选中周显示日期和可用的教学周。区分正在同步、有缓存但刷新失败、没有缓存和确认无课。快速切周时丢弃迟到结果</td>
+<td>真实网络延迟与跨学期课表可用性</td>
+</tr>
+<tr>
+<td>P1 · 11 教室</td>
+<td>今天推荐当前或下一组，未来日期从第 1–2 节开始，常规课时结束后可查明天。手选节次优先。按账号记忆通过校验的地点，换校区清除旧楼宇</td>
+<td>真实楼宇字典变动、跨账号和跨设备场景</td>
+</tr>
+<tr>
+<td>P1 · 25 质量</td>
+<td>新增「关于与反馈」，显示版本、隐私说明和随包许可。主动反馈先预览，再确认发送。自动上报单独授权。复测地图往返、偏好面板和 3D</td>
+<td>实体设备长时间内存、有效社区会话切换和反复切账号</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>第 43 稿横屏。</strong> 手机左侧保留主导航。首页并排展示月历与当日安排，课表横向展示七天，每两节为一组。校园和教室页的筛选与结果可以分别滚动。平板展开导航文字、近期安排和课程详情。横屏输入账号、密码或验证码时，当前输入和操作按钮留在键盘上方。窄窗和放大字号时保留滚动。</p>
+<p><strong>账单验收。</strong> 同一批合成交易中，扫码 14.60 元的流水为 −14.60 元，今日支出 14.60 元。前一天另有 12.00 元扫码和 1.10 元浴室消费，本月至今合计 27.70 元。退款不计为支出。相邻重复页、提前空页、条数不符或总数变化会拒绝生成不完整的汇总。真实空账单与查询失败分开处理。</p>
+<p><strong>时间依据。</strong> <a href="https://jwc.xjtu.edu.cn/xxfw/zxsj.htm">教务处作息表</a>提供第 1–10 节的时间。<a href="https://due.xjtu.edu.cn/info/1093/9777.htm">夏秋季通知</a>和<a href="https://jwc.xjtu.edu.cn/info/1093/10462.htm">冬春季通知</a>分别确认 5 月 1 日、10 月 1 日切换，各校区教学时间同步。节假日是否上课仍由课程数据决定。短课间可提示连堂课程下一节继续。没有可靠时刻的节次保留原课表数据，不推断正在上课。</p>
+<p><strong>离线验证。</strong> Login Core 服务测试通过 133 项，移动共享 Rust 测试通过 51 项。Android 本机原生接口、带地图和无地图三组按用例名去重后通过 109 项。Swift 离线日程与会话检查、iOS 清单和自签应用源生成测试通过。未运行公网目录测速，未向生产环境发送测试反馈。</p>
+<blockquote class="callout warning"><div class="label"><span aria-hidden="true">!</span>地图退出信号仍需观察</div>
+<p>Android 15 模拟器使用 Preview 30 和离线合成会话完成 12 轮打开与返回，其中 4 轮从后台恢复。另计一次预热，Chromium 记录了 13 次渲染进程退出。系统把 13 次都标记为不再需要隔离进程，退出状态均为 0。主进程未重启，返回首页后 WebView 实例均归零，未复现持续白屏。短测不能排除长期内存问题。社区只验证了失效提示和返回。</p>
+</blockquote>
+<p><strong>发布复核。</strong> 两端的官网下载包和 OSS 镜像分别与本地候选包大小、SHA-256 一致，两个安装包内的 21 个地图文件逐字节相同。Android 发布后又通过 1 项更新测试，合计 110 项。更新测试确认 28、29 可发现 30，30 不重复提示，下载校验通过。iOS 在 iPhone 17 通过 15 个离线流程和 1 个线上更新检查，iPhone SE 第三代和 iPad A16 各通过 7 个专项流程。iOS 自签应用源的包地址、版本、大小与权限用途均已核对。</p>
+<p><strong>升级与设备。</strong> 在隔离的 Android 15 模拟器上，先为 Preview 29 选择夏季壁纸和玻璃镜面，再用 ADB 覆盖安装 Preview 30。两项偏好和首次安装时间均保留。核对安装后的 APK 与候选包一致。iOS 在 iPhone 17、iPhone SE 第三代和 iPad A16 模拟器上测试。iOS 安装包为需自行签名的 ARM64 真机包。上述结果不包含实体手机上的安装器操作或自签后钥匙串验收。</p>
+<p><strong>复查材料。</strong> 项目外 <code>~/Developer/Task_List/XJTU-Launcher-Mobile/</code> 下的 <code>review-42-p0-p1/</code> 和 <code>review-43-landscape/</code> 为两份已确认的评审稿。<code>review-42-implemented/index.html</code> 保存首版界面与测试说明。最新补丁的截图分别位于 <code>preview-31/qa/</code> 和 <code>ios-preview-build-05/qa/</code>，对应发布目录内的 <code>verification.json</code> 记录安装包校验和测试结果。上述目录均留在本机。</p>
+</article></main><script>const links=[...document.querySelectorAll('nav a')],heads=[...document.querySelectorAll('article h2')];
+function track(){
+ let i=0;
+ heads.forEach((h,j)=>{if(h.getBoundingClientRect().top<140)i=j});
+ if(scrollY>0 && innerHeight+scrollY>=document.documentElement.scrollHeight-2)i=heads.length-1;
+ links.forEach((a,j)=>a.classList.toggle('on',i===j));
+}
+function layout(){
+ let end=-Infinity;
+ for(const a of document.querySelectorAll('.note')){
+  a.style.transform='';
+  if(getComputedStyle(a).position!=='absolute')continue;
+  const rect=a.getBoundingClientRect(), dy=Math.max(0,end+24-rect.top);
+  a.style.transform='translateY('+dy+'px)';
+  end=rect.bottom+dy;
+ }
+ track();
+}
+addEventListener('resize',layout);addEventListener('load',layout);
+addEventListener('scroll',track,{passive:true});document.fonts.ready.then(layout);layout();
+const viewer=document.createElement('dialog');
+const closeBtn=document.createElement('button');
+closeBtn.textContent='关闭';viewer.append(closeBtn);document.body.append(viewer);
+viewer.onclick=()=>viewer.close();
+for(const img of document.querySelectorAll('.diagram img')){
+ img.tabIndex=0;img.setAttribute('role','button');img.title='放大查看';
+ img.setAttribute('aria-label','放大查看'+img.alt);
+ img.onclick=()=>{
+  const full=new Image();full.src=img.src;full.alt=img.alt;
+  full.width=Math.max(img.naturalWidth,Math.round(img.clientWidth*1.4));
+  viewer.replaceChildren(closeBtn,full);viewer.showModal();viewer.scrollTo(0,0);
+ };
+ img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}};
+}
+</script></body></html>

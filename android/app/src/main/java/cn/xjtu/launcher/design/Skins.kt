@@ -30,13 +30,41 @@ internal fun Modifier.skinPanel(
     shape: Shape = panelShape, strong: Boolean = false, print: Boolean = true
 ): Modifier = skin(shape, strong, print, pill = false, active = false)
 
+// The home widgets and dock share a single large pane of glass. Keep the same
+// material as other panels, but leave room for the reflection even at 100%.
+@Composable
+internal fun Modifier.homePanel(shape: Shape, strong: Boolean = true, print: Boolean = true): Modifier =
+    skin(shape, strong, print, pill = false, active = false, home = true)
+
+internal fun Appearance.homeLabel(tone: Color): Color =
+    if (!glass || !hasImage) tone else lerp(tone, inkColor, if (dark) .35f else .52f)
+
 @Composable
 internal fun Modifier.skinPill(shape: Shape = CircleShape, active: Boolean = false): Modifier =
     skin(shape, strong = false, print = true, pill = true, active = active)
 
 @Composable
-private fun Modifier.skin(shape: Shape, strong: Boolean, print: Boolean, pill: Boolean, active: Boolean): Modifier {
+private fun Modifier.skin(shape: Shape, strong: Boolean, print: Boolean, pill: Boolean, active: Boolean, home: Boolean = false): Modifier {
     val look = LocalLook.current
+    val homeGlass = home && look.glass
+    // Maintain a readable floor over photos while preserving the full slider range.
+    val strength = if (homeGlass && look.hasImage) (look.opacity.coerceIn(35, 100) - 35) / 65f else 0f
+    if (look.dark) {
+        val base = when {
+            active -> look.accent
+            homeGlass && look.hasImage -> look.surface.copy(alpha = .68f + .14f * strength)
+            else -> look.panel
+        }
+        if (!look.glass) return clip(shape).background(base).border(1.dp, Color.White.copy(.09f), shape)
+        val lift = if (strong || pill) .075f else .045f
+        val sheen = Brush.linearGradient(
+            0f to lerp(base, Color.White, lift), .44f to base, 1f to lerp(base, Color.White, .02f)
+        )
+        val rim = Brush.linearGradient(
+            0f to Color.White.copy(.23f), .46f to Color.White.copy(.06f), 1f to Color.White.copy(.12f)
+        )
+        return clip(shape).background(sheen).border(1.dp, rim, shape)
+    }
     val seasonal = look.season >= 0
     val etch = if (print) LocalEtching.current else null
     val opacity = if (look.hasImage) look.opacity / 100f else 1f
@@ -47,7 +75,11 @@ private fun Modifier.skin(shape: Shape, strong: Boolean, print: Boolean, pill: B
         glass && active -> arrayOf(0f to look.accent, 1f to lerp(look.accent, look.petal, .18f))
         glass -> {
             val tint = if (strong || pill) look.bloom else look.milk
-            val frost = if (look.hasImage) opacity else .72f
+            val frost = when {
+                homeGlass && look.hasImage -> .60f + .12f * strength
+                look.hasImage -> opacity
+                else -> .72f
+            }
             if (look.hasImage) arrayOf(0f to white.copy(frost), 1f to look.milk.copy(frost))
             else arrayOf(0f to white.copy(frost), .32f to look.milk.copy(frost * .82f),
                 .61f to white.copy(frost * .72f), 1f to tint.copy(frost))
@@ -73,7 +105,11 @@ private fun Modifier.skin(shape: Shape, strong: Boolean, print: Boolean, pill: B
                 .54f to white.copy(.06f), .58f to white.copy(.38f), .81f to Color.Transparent
             ) else null
             onDrawBehind {
-                if (shine != null) drawRect(shine, alpha = if (active) .32f else 1f)
+                if (shine != null) drawRect(shine, alpha = when {
+                    active -> .32f
+                    homeGlass -> .42f
+                    else -> 1f
+                })
                 if (etch != null) {
                     fun stamp(side: Int, right: Float, top: Float) {
                         drawImage(etch, dstOffset = IntOffset((size.width - side - right).toInt(), top.toInt()),
@@ -92,6 +128,10 @@ private fun Modifier.skin(shape: Shape, strong: Boolean, print: Boolean, pill: B
 @Composable
 internal fun ThemeBackground() {
     val look = LocalLook.current
+    if (look.dark) {
+        Box(Modifier.fillMaxSize().background(look.background))
+        return
+    }
     val backdrop = if (look.glass) Brush.linearGradient(
         0f to look.sky, .32f to look.bloom, .68f to look.mist, 1f to look.sky
     ) else Brush.linearGradient(0f to look.sky, .52f to Color.White, .9f to look.sky)

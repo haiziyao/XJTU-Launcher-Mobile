@@ -28,7 +28,12 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xjtu.launcher.design.*
 import cn.xjtu.launcher.design.components.LauncherTextButton
+import cn.xjtu.launcher.guides.guideTarget
 import kotlin.math.roundToInt
 
 private val trayWidth = 76.dp
@@ -50,6 +56,8 @@ internal fun ShortcutPicker(
 ) {
     val look = LocalLook.current
     val color = if (look.hasImage) look.foreground else profileInk
+    val focus = LocalFocusManager.current
+    val wide = landscape
     var query by rememberSaveable { mutableStateOf("") }
     val byId = remember(all) { all.associateBy { it.id } }
     val pins = selected.distinct().mapNotNull { byId[it] }
@@ -68,6 +76,8 @@ internal fun ShortcutPicker(
     var dragged by remember { mutableStateOf<Shortcut?>(null) }
     var point by remember { mutableStateOf(Offset.Zero) }
     var reveal by remember { mutableStateOf<String?>(null) }
+    var removedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var removedIndex by rememberSaveable { mutableIntStateOf(0) }
 
     // Use the original row indices until drop, even when moving an existing pin.
     fun target(): Int? = when {
@@ -81,7 +91,12 @@ internal fun ShortcutPicker(
         val next = (ids - id).toMutableList()
         if (slot >= 0) {
             next.add(if (old in 0 until slot) slot - 1 else slot, id)
+            if (id == removedId) removedId = null
             reveal = id
+        } else if (old >= 0) {
+            removedId = id
+            removedIndex = old
+            focus.clearFocus()
         }
         if (next != ids) change(next)
     }
@@ -134,7 +149,18 @@ internal fun ShortcutPicker(
                 }
             }
             .clip(rowShape)
-            .semantics { contentDescription = label }
+            .semantics {
+                contentDescription = label
+                if (added) {
+                    val index = ids.indexOf(item.id)
+                    customActions = buildList {
+                        if (index > 0) add(CustomAccessibilityAction("前移") { move(item.id, index - 1); true })
+                        if (index in 0 until ids.lastIndex) {
+                            add(CustomAccessibilityAction("后移") { move(item.id, index + 2); true })
+                        }
+                    }
+                }
+            }
             .pointerInput(item.id) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { point = origin + it; dragged = item },
@@ -146,41 +172,49 @@ internal fun ShortcutPicker(
             .clickable(onClickLabel = label) { move(item.id, if (added) -1 else ids.size) })
     }
 
-    Box(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)
-        .onGloballyPositioned { root = it.positionInRoot() }) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("快捷入口", Modifier.weight(1f), style = look.title, color = color)
-                LauncherTextButton(done, Modifier.skinPanel(CircleShape, print = false)) {
-                    Text("完成", fontWeight = FontWeight.Bold, color = look.accent)
-                }
-            }
-            Row(Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 44.dp)
-                .skinPanel(rowShape, strong = true, print = false).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = profileMuted)
-                BasicTextField(query, { query = it }, Modifier.weight(1f).padding(10.dp)
-                    .semantics { contentDescription = "搜索功能或站点" },
-                    textStyle = look.body.copy(color = profileInk), singleLine = true,
-                    cursorBrush = SolidColor(look.accent),
-                    decorationBox = { input ->
-                        Box {
-                            if (query.isEmpty()) Text("搜索功能或站点", color = profileMuted, style = look.body)
-                            input()
-                        }
-                    })
-                if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "清除搜索",
-                    Modifier.clip(CircleShape).clickable { query = "" }.padding(9.dp).size(18.dp), tint = profileMuted)
-            }
-            Column(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { upper = it.boundsInRoot() }
-                .background(if (slot == -1) removeTint.copy(.12f) else Color.Transparent, panelShape)) {
-                PickerHeading("可添加", available.size)
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val columns = (maxWidth / 80.dp).toInt().coerceAtLeast(3)
-                    if (available.isEmpty()) {
-                        Text(if (pins.any(::matches)) "匹配的入口已在下方" else "没有匹配的功能",
-                            Modifier.align(Alignment.Center), color = color)
+    @Composable
+    fun search(modifier: Modifier) {
+        Row(modifier.heightIn(min = 44.dp).guideTarget("home.search.1")
+            .skinPanel(rowShape, strong = true, print = false).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Search, null, Modifier.size(18.dp), tint = profileMuted)
+            BasicTextField(query, { query = it }, Modifier.weight(1f).padding(10.dp)
+                .semantics { contentDescription = "搜索功能或站点" },
+                textStyle = look.body.copy(color = profileInk), singleLine = true,
+                cursorBrush = SolidColor(look.accent),
+                decorationBox = { input ->
+                    Box {
+                        if (query.isEmpty()) Text("搜索功能或站点", color = profileMuted, style = look.body)
+                        input()
                     }
+                })
+            if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "清除搜索",
+                Modifier.clip(CircleShape).clickable { query = "" }.padding(12.dp).size(20.dp), tint = profileMuted)
+        }
+    }
+    @Composable
+    fun choices(modifier: Modifier) {
+        Column(modifier.fillMaxWidth().onGloballyPositioned { upper = it.boundsInRoot() }
+            .background(if (slot == -1) removeTint.copy(.12f) else Color.Transparent, panelShape)) {
+            PickerHeading("可添加", available.size, if (available.isEmpty()) null else "轻点添加到首页")
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val columns = (maxWidth / 80.dp).toInt().coerceAtLeast(3)
+                if (available.isEmpty()) {
+                    Column(Modifier.align(Alignment.Center).verticalScroll(catalog),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        val message = when {
+                            query.isBlank() -> "全部入口都已添加"
+                            pins.any(::matches) -> "匹配的入口已添加到首页"
+                            else -> "没有匹配的快捷入口"
+                        }
+                        Text(message, color = color)
+                        if (query.isNotBlank()) {
+                            LauncherTextButton({ query = ""; focus.clearFocus() }, Modifier.skinPill()) {
+                                Text("查看全部入口", color = look.accent)
+                            }
+                        }
+                    }
+                } else {
                     Column(Modifier.fillMaxWidth().verticalScroll(catalog)) {
                         available.chunked(columns).forEach { group ->
                             Row(Modifier.fillMaxWidth()) {
@@ -191,20 +225,62 @@ internal fun ShortcutPicker(
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().onGloballyPositioned { lower = it.boundsInRoot() }) {
-                PickerHeading("已添加", pins.size, "长按拖动移入、移出或排序")
-                Box(Modifier.fillMaxWidth().heightIn(min = 100.dp).skinPanel()
-                    .background(if (slot != null && slot >= 0) look.accent.copy(.10f) else Color.Transparent),
-                    contentAlignment = Alignment.CenterStart) {
-                    if (pins.isEmpty()) Text("拖到这里，添加到首页", Modifier.align(Alignment.Center), color = profileMuted)
-                    Row(Modifier.horizontalScroll(tray)) {
-                        pins.forEach { tile(it, true, Modifier.width(trayWidth)) }
-                    }
-                    if (slot != null && slot >= 0) {
-                        Spacer(Modifier.offset { IntOffset(slot * width - tray.value - if (slot == pins.size && slot > 0) 6 else 0, 0) }
-                            .size(2.dp, 58.dp).background(look.accent, CircleShape))
+        }
+    }
+    @Composable
+    fun pinned(modifier: Modifier) {
+        Column(modifier.fillMaxWidth().guideTarget("home.pins.1").onGloballyPositioned { lower = it.boundsInRoot() }) {
+            val removed = removedId?.let { byId[it] }?.takeUnless { it.id in ids }
+            if (removed != null) {
+                Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("已移除「${removed.name}」", Modifier.weight(1f), color = color, fontWeight = FontWeight.SemiBold)
+                    LauncherTextButton({ move(removed.id, removedIndex.coerceAtMost(ids.size)) }, Modifier.skinPill()) {
+                        Text("撤销", color = look.accent)
                     }
                 }
+            } else {
+                PickerHeading("已添加", pins.size, if (pins.isEmpty()) null else "轻点移除 · 长按拖动排序")
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 100.dp).skinPanel()
+                .background(if (slot != null && slot >= 0) look.accent.copy(.10f) else Color.Transparent),
+                contentAlignment = Alignment.CenterStart) {
+                if (pins.isEmpty()) {
+                    Text("点带加号的图标，或拖到这里", Modifier.align(Alignment.Center).padding(8.dp), color = profileMuted)
+                }
+                Row(Modifier.horizontalScroll(tray)) {
+                    pins.forEach { tile(it, true, Modifier.width(trayWidth)) }
+                }
+                if (slot != null && slot >= 0) {
+                    Spacer(Modifier.offset { IntOffset(slot * width - tray.value - if (slot == pins.size && slot > 0) 6 else 0, 0) }
+                        .size(2.dp, 58.dp).background(look.accent, CircleShape))
+                }
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = if (wide) 4.dp else 12.dp)
+        .onGloballyPositioned { root = it.positionInRoot() }) {
+        // Keep both drop zones reachable with a short window or the keyboard open.
+        val contentHeight = if (wide) 212.dp else 398.dp
+        val readableHeight = contentHeight + 116.dp * (density.fontScale - 1f).coerceAtLeast(0f)
+        val page = if (maxHeight < readableHeight) Modifier.verticalScroll(rememberScrollState()).height(readableHeight)
+            else Modifier.fillMaxHeight()
+        Column(page.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("管理快捷入口", if (wide) Modifier else Modifier.weight(1f),
+                    style = if (wide) look.body else look.title, color = color, fontWeight = FontWeight.Bold)
+                if (wide) search(Modifier.weight(1f).padding(horizontal = 12.dp))
+                LauncherTextButton(done, Modifier.skinPanel(CircleShape, print = false)) {
+                    Text("完成", fontWeight = FontWeight.Bold, color = look.accent)
+                }
+            }
+            if (wide) {
+                SplitPanes(Modifier.weight(1f), left = .53f,
+                    first = { choices(Modifier) }, second = { pinned(Modifier) })
+            } else {
+                search(Modifier.padding(top = 12.dp).fillMaxWidth())
+                choices(Modifier.weight(1f))
+                pinned(Modifier)
             }
         }
         dragged?.let {
@@ -238,7 +314,7 @@ private fun ShortcutTile(item: Shortcut, added: Boolean?, color: Color, modifier
             if (added != null) Icon(if (added) Icons.Rounded.Remove else Icons.Rounded.Add, null,
                 Modifier.align(Alignment.TopEnd).size(22.dp)
                     .background(if (added) removeTint else addTint, CircleShape)
-                    .border(2.dp, Color.White, CircleShape).padding(3.dp), tint = Color.White)
+                    .border(2.dp, look.surface, CircleShape).padding(3.dp), tint = Color.White)
         }
         Text(item.name, Modifier.padding(top = 5.dp), fontSize = 12.sp, lineHeight = 16.sp, color = color,
             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

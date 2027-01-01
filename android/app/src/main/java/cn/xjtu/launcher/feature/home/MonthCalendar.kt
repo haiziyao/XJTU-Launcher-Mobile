@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import cn.xjtu.launcher.data.AgendaEvent
 import cn.xjtu.launcher.data.Course
 import cn.xjtu.launcher.design.cellShape
+import cn.xjtu.launcher.design.wideTablet
+import cn.xjtu.launcher.design.landscape
 import cn.xjtu.launcher.design.LocalLook
 import cn.xjtu.launcher.design.PressFeedback
 import java.time.LocalDate
@@ -35,18 +37,28 @@ internal fun MonthGrid(
     rowHeight: Dp,
     tabsBottom: Int,
     select: (LocalDate) -> Unit,
+    bubble: LocalDate?,
+    dismiss: () -> Unit,
     byDate: Map<LocalDate, List<Course>>,
     events: Map<LocalDate, List<AgendaEvent>>,
     mark: Int,
     status: String?,
     openWeek: () -> Unit,
+    automatic: Boolean = false,
 ) {
-    var bubble by remember(month) { mutableStateOf<LocalDate?>(null) }
+    val tablet = wideTablet
+    val look = LocalLook.current
     val first = month.atDay(1)
     val leading = first.dayOfWeek.value - 1
     val start = first.minusDays(leading.toLong())
+    val dense = landscape && rowHeight < 38.dp && mark != 1
     val cellHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
-        maxOf(rowHeight, 20.sp.toDp() + if (mark == 1) 12.sp.toDp() * 2 else 18.dp)
+        val needed = when {
+            mark == 1 -> 20.sp.toDp() + 12.sp.toDp() * 2
+            dense -> 16.sp.toDp() + 12.dp
+            else -> 20.sp.toDp() + 18.dp
+        }
+        maxOf(rowHeight, needed)
     }
     Column {
         repeat((leading + first.lengthOfMonth() + 6) / 7) { week ->
@@ -59,50 +71,60 @@ internal fun MonthGrid(
                     val exam = extra.any { it.exam }
                     val homework = extra.any { !it.exam }
                     val count = lessons + extra.size
+                    // Today's identity is the full campus date, independent of the inspected day.
+                    val current = !outside && day == today
                     val active = !outside && day == date
+                    val inspecting = active && !current
                     val color = when {
-                        active -> Color.White
+                        current -> look.onAccent
                         outside -> ink.copy(alpha = .35f)
-                        day == today -> blue
+                        inspecting -> blue
                         else -> ink
                     }
                     Box(
                         Modifier.weight(1f).height(cellHeight).clip(cellShape)
                             .clickable(interactionSource = null, indication = PressFeedback(
-                                color = if (active) Color.White else blue, shape = cellShape,
-                                visualWidth = 38.dp, visualHeight = cellHeight - 4.dp
-                            )) { select(day); bubble = day }
+                                color = if (current) Color.White else blue, shape = cellShape,
+                                visualWidth = if (tablet) null else 38.dp, visualHeight = cellHeight - 4.dp
+                            )) { select(day) }
                             .semantics {
                                 selected = active
+                                if (current) stateDescription = "今天"
+                                else if (inspecting) stateDescription = "正在查看"
                                 contentDescription = day.label() + if (count == 0) "" else "，${count}项日程"
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (bubble == day && active && !outside) {
-                            AgendaBubble(day, byDate[day].orEmpty(), extra, status, { bubble = null }, openWeek, tabsBottom)
+                            AgendaBubble(day, byDate[day].orEmpty(), extra, status, dismiss, openWeek, tabsBottom,
+                                automatic = automatic)
                         }
                         val fill by animateColorAsState(
                             when {
-                                active -> blue
-                                exam && mark == 2 -> Color(0xffffe7e7)
-                                homework && mark == 2 -> Color(0xfffff1d7)
-                                count > 0 && mark == 2 -> LocalLook.current.mist
+                                current -> look.accent
+                                inspecting -> blue.copy(alpha = .15f)
+                                exam && mark == 2 -> if (look.dark || look.glass) examColor.copy(alpha = .18f) else Color(0xffffe7e7)
+                                homework && mark == 2 -> if (look.dark || look.glass) taskColor.copy(alpha = .18f) else Color(0xfffff1d7)
+                                count > 0 && mark == 2 && look.glass -> look.accent.copy(alpha = .12f)
+                                count > 0 && mark == 2 -> look.mist
                                 else -> Color.Transparent
                             }, tween(140), label = "dayFill"
                         )
-                        Box(Modifier.fillMaxHeight().width(38.dp).padding(vertical = 2.dp)
+                        Box(Modifier.fillMaxHeight()
+                            .then(if (tablet) Modifier.fillMaxWidth(.87f) else Modifier.width(38.dp))
+                            .padding(vertical = 2.dp)
                             .background(fill, cellShape)
                             .then(if (exam) Modifier.border(1.5.dp, examColor, cellShape) else Modifier))
-                        Text(day.dayOfMonth.toString(), color = color, fontSize = 15.sp,
-                            maxLines = 1, lineHeight = 20.sp,
-                            fontWeight = if (active || day == today) FontWeight.Bold else FontWeight.Medium)
+                        Text(day.dayOfMonth.toString(), color = color, fontSize = if (tablet) 16.sp else if (dense) 13.sp else 15.sp,
+                            maxLines = 1, lineHeight = if (dense) 16.sp else 20.sp,
+                            fontWeight = if (active || current) FontWeight.Bold else FontWeight.Medium)
                         if (homework && mark == 0) {
-                            Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 6.dp)
+                            Box(Modifier.align(Alignment.TopEnd).padding(top = if (dense) 3.dp else 7.dp, end = if (dense) 3.dp else 6.dp)
                                 .size(5.dp).rotate(45f).background(taskColor))
                         }
                         if (lessons > 0 && mark == 0) {
-                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
-                                .size(4.dp).background(if (active) Color.White else blue, CircleShape))
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (dense) 3.dp else 5.dp)
+                                .size(if (dense) 3.dp else 4.dp).background(if (current) look.onAccent else blue, CircleShape))
                         }
                         if (count > 0 && mark == 1) {
                             Text(count.toString(), Modifier.align(Alignment.TopEnd)

@@ -1,6 +1,7 @@
 package cn.xjtu.launcher
 
 import cn.xjtu.launcher.data.CampusData
+import cn.xjtu.launcher.data.ToolQuery
 import java.time.LocalDate
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -62,5 +63,84 @@ class CampusDataTest {
         failed = false
         data.load("homework", true)
         assertNull(data.agendaStatus)
+    }
+
+    @Test fun expiredSessionDiscardsBothRunningAndQueuedReads() = runBlocking {
+        val release = CompletableDeferred<Unit>()
+        var fetches = 0
+        val data = CampusData { kind, _, _ ->
+            if (kind == "term") JSONObject("""{"status":"error","code":"SessionExpired"}""")
+            else {
+                fetches++
+                release.await()
+                JSONObject("""{"status":"ok","items":[{"course":"数学","term":"1"}],"data":["A"]}""")
+            }
+        }
+        val seats = ToolQuery("seats")
+        val lateGrades = List(2) { async(start = CoroutineStart.UNDISPATCHED) { data.load("grades", false) } }
+        val lateSeats = List(2) { async(start = CoroutineStart.UNDISPATCHED) { data.tools.load(seats, false) } }
+        data.operation("term", JSONObject())
+        release.complete(Unit)
+        assertEquals(listOf("Superseded", "Superseded"), lateGrades.awaitAll())
+        assertEquals(listOf("Superseded", "Superseded"), lateSeats.awaitAll().map { it.error })
+        assertTrue(data.rows("grades").isEmpty())
+        assertNull(data.tools.cached(seats))
+        assertEquals(2, fetches)
+        assertNull(data.load("grades", true))
+        assertNull(data.tools.load(seats, false).error)
+        assertEquals(4, fetches)
+    }
+
+    @Test fun simultaneousReloadsShareFailureButAFreshRetryReachesTheBridge() = runBlocking {
+        val calls = mutableListOf<Boolean>()
+        var successful = false
+        val data = CampusData { _, interactive, _ ->
+            calls += interactive
+            yield()
+            if (successful) JSONObject("""{"status":"ok","items":[]}""")
+            else JSONObject("""{"status":"error","code":"Network"}""")
+        }
+        val results = List(50) { async { data.load("homework", false, force = true) } }.awaitAll()
+        assertEquals(setOf("Network"), results.toSet())
+        assertEquals(1, calls.size)
+        successful = true
+        assertTrue(List(50) { async { data.load("homework", true, force = true) } }.awaitAll().all { it == null })
+        assertEquals(listOf(false, true), calls)
+    }
+
+    @Test fun interactiveJoinCanVerifyAfterAPrefetchFailsSilently() = runBlocking {
+        val calls = mutableListOf<Boolean>()
+        val data = CampusData { _, interactive, _ ->
+            calls += interactive
+            yield()
+            if (interactive) JSONObject("""{"status":"ok","items":[]}""")
+            else JSONObject("""{"status":"error","code":"MfaRequired"}""")
+        }
+        val warm = async { data.load("exams", false) }
+        val opened = List(5) { async { data.load("exams", true) } }
+        assertEquals("MfaRequired", warm.await())
+        assertTrue(opened.awaitAll().all { it == null })
+        assertEquals(listOf(false, true), calls)
+    }
+
+    @Test fun enrollmentChallengeCannotMaskAnExpiredSessionFromAnotherService() = runBlocking {
+        val release = CompletableDeferred<Unit>()
+        val data = CampusData { kind, _, _ ->
+            when (kind) {
+                "grades" -> JSONObject("""{"status":"ok","items":[{"course":"数学","term":"1"}]}""")
+                "enrollment" -> JSONObject("""{"status":"error","code":"MfaRequired"}""")
+                else -> {
+                    release.await()
+                    JSONObject("""{"status":"error","code":"SessionExpired"}""")
+                }
+            }
+        }
+        assertNull(data.load("grades", true))
+        val late = async(start = CoroutineStart.UNDISPATCHED) { data.tools.teachingTerm() }
+        data.operation("enrollment", JSONObject())
+        assertEquals(1, data.rows("grades").size)
+        release.complete(Unit)
+        assertNull(late.await())
+        assertTrue(data.rows("grades").isEmpty())
     }
 }

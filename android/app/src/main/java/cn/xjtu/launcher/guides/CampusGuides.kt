@@ -1,0 +1,68 @@
+package cn.xjtu.launcher.guides
+
+internal val campusGuides = listOf(
+    GuideTip("campus.search.1", "校园", "快速找服务", "点放大镜，搜「校车」或「请假」就能找到对应入口。"),
+    GuideTip("campus.categories.1", "校园", "按用途浏览", "切到「生活」「体育」或「办事」，点分组右侧的箭头可展开更多服务。"),
+    GuideTip("campus.query.1", "校园搜索", "按名称或关键词查找", "输入「病假」可找到请假条件，点搜索结果进入对应页面。"),
+
+    GuideTip("campus.operation.enrollment.1", "学籍信息", "核对学籍资料", "查看学校返回的院系、专业和班级，读取失败时点「重试」。"),
+    GuideTip("campus.operation.mobileGrades.1", "移动教务成绩查询", "确认成绩来源", "确认要切换到移动教务后，再按学期查看成绩。该来源仅支持本科直连。"),
+    GuideTip("campus.operation.termExams.1", "学期考试", "查考场和座位", "点学期切换考试安排，再选一门课核对时间、考场和座位号。"),
+    GuideTip("campus.operation.credits.1", "学分与绩点", "核对已修学分", "先看已修学分，再核对有多少学分计入绩点。"),
+    GuideTip("campus.operation.evaluations.1", "评教任务", "查看评教进度", "切换到要查看的学期，按课程核对评教状态。"),
+
+    GuideTip("campus.operation.courses.1", "我的课程", "从课程找作业和资料", "按日期或课名找课，点课程查看活动和待办。"),
+    GuideTip("campus.operation.activities.1", "课程活动", "查看课程活动", "点活动查看内容，作业右侧更多操作可查提交记录或交作业。"),
+    GuideTip("campus.operation.activity.1", "活动详情", "查看要求和附件", "先看活动内容，有附件时点文件名下载，课堂活动可查看回放信息。"),
+    GuideTip("campus.operation.courseWork.1", "课程作业清单", "只看一门课的作业", "点活动查看内容，作业右侧更多操作可查提交记录或交作业。"),
+    GuideTip("campus.operation.submissions.1", "提交记录", "核实提交结果", "从作业详情进入核对提交记录，结果不明确时先刷新再决定是否重交。"),
+    GuideTip("campus.operation.attachment.1", "下载课程附件", "保存课程文件", "附件读取完成后点「保存到设备」，再选择保存位置。"),
+    GuideTip("campus.operation.replay.1", "课堂回放信息", "查询课堂回放", "在课程活动中选一堂课，打开活动详情，点「回放信息」查看。"),
+    GuideTip("campus.operation.storage.1", "学堂存储", "核对学堂用量", "这里显示学堂已用空间，查网盘用量请点下方的「思源网盘」。"),
+    GuideTip("campus.operation.textbooks.1", "教材检索", "按书名找教材", "点课名找书，或点「按书名检索」输入关键词。教材版本请以老师通知为准。"),
+    GuideTip("campus.operation.saveWork.1", "保存作业草稿", "先保存草稿", "核对作业和正文后保存草稿，有附件时先单独确认上传。"),
+    GuideTip("campus.operation.submitWork.1", "提交作业", "确认作业归属", "提交前核对课程、作业和小组，上传附件后还要单独确认提交。"),
+
+    GuideTip("campus.operation.balance.1", "校园卡余额", "核对余额和流水", "点右上角刷新余额，想查每笔收支可点下方的「历史消费流水」。"),
+    GuideTip("campus.operation.transactions.1", "历史消费流水", "按日期核账", "选「近7天」或「上月」查看流水，也可以点日期范围自选起止日期。"),
+    GuideTip("campus.operation.coupons.1", "加餐券", "查看加餐券", "查看学校返回的餐券信息，想核对用餐支出可点「历史消费流水」。"),
+
+    GuideTip("campus.operation.facilities.1", "体育设施", "查看体育设施", "浏览设施信息，想看可用时段可点下方的「场馆项目」。"),
+    GuideTip("campus.operation.venueRestrictions.1", "场馆限制", "预约前查限制", "先核对学校公布的场馆限制，再到「场馆项目」选择时段。"),
+    GuideTip("campus.operation.scanPermission.1", "扫码权限", "核对扫码权限", "查看学校是否允许扫码，查询权限不会办理入场。"),
+    GuideTip("campus.operation.orderDetails.1", "体育订单详情", "查体育订单明细", "凭学校体育平台的订单凭证查询明细。场馆预约请到「我的场馆订单」查看。"),
+    GuideTip("campus.operation.bookVenue.1", "预约场馆", "核对场地和费用", "从可用时段进入后核对日期、场地和价格，确认无误再预约。"),
+    GuideTip("campus.operation.cancelVenue.1", "取消场馆订单", "核对要取消的订单", "从「我的场馆订单」选中预约，核对订单后再确认取消。"),
+    GuideTip("campus.operation.sportsOrder.1", "提交体育订单", "核对订单与明细", "对照学校体育平台的凭证，确认订单和明细属于同一笔交易后再提交。"),
+
+    GuideTip("campus.operation.fitnessPlans.1", "体测计划", "从地点找体测场次", "从体测计划中选地点，点「查可预约日期」，再按日期选场次。"),
+    GuideTip("campus.operation.fitnessDates.1", "可预约日期", "挑选体测日期", "在可预约的日期下点「查看场次」，核对当天的时间和地点。"),
+    GuideTip("campus.operation.fitnessSlots.1", "体测场次", "选择体测场次", "先点「查预约信息」核对已有预约，确定场次后再点「核对场次」。"),
+    GuideTip("campus.operation.fitnessClass.1", "场次详情", "核对场次详情", "从体测计划依次选地点、日期和场次，再核对测试时间。"),
+    GuideTip("campus.operation.fitnessBooking.1", "体测预约信息", "查看体测预约", "从体测场次进入会带入地点和时间，先查已有预约再决定是否报名。"),
+    GuideTip("campus.operation.fitnessTips.1", "预约须知", "查看体测须知", "先阅读预约须知，再点下方的「体测计划」选择地点。"),
+    GuideTip("campus.operation.fitnessYears.1", "体测年度", "按年度查体测", "在目标年度下点「成绩报告」或「视力记录」查看结果。"),
+    GuideTip("campus.operation.fitnessReport.1", "体测成绩", "从报告查单项", "先核对体测年度，点「查看单项详情」查对应项目的成绩。"),
+    GuideTip("campus.operation.fitnessItem.1", "体测单项", "查看体测单项", "先选体测年度，再从成绩报告中选择要查看的项目。"),
+    GuideTip("campus.operation.vision.1", "视力记录", "按年度核对视力", "选择体测年度后查看视力记录，也可点「体测成绩」查看同年报告。"),
+    GuideTip("campus.operation.exemptionYears.1", "免测年度", "确认免测年度", "核对学校返回的免测年度，需要办理时再展开相关服务找「申请体测免测」。"),
+    GuideTip("campus.operation.bookFitness.1", "预约体测", "确认体测预约", "先选择体测场次，核对时间和地点后再确认预约。"),
+    GuideTip("campus.operation.cancelFitness.1", "取消体测", "取消已有体测预约", "先查对应场次的预约信息，核对时间和地点后再确认取消。"),
+    GuideTip("campus.operation.fitnessExemption.1", "申请体测免测", "准备免测申请", "核对免测年度和项目，按学校要求准备证明材料，写明原因后再确认提交。"),
+
+    GuideTip("campus.operation.runningScore.1", "校园跑成绩", "核对校园跑成绩", "选择校园跑学期后查看成绩，点「跑步记录」核对同学期的跑步明细。"),
+    GuideTip("campus.operation.runningRules.1", "校园跑规则", "查看跑步规则", "阅读学校公布的规则，点下方的「校园跑学期」查看个人成绩。"),
+    GuideTip("campus.operation.runningExemption.1", "申请校园跑免跑", "先看免跑规则", "免跑申请不指定学期。先看学校规则，再点「核对免跑申请」，确认后才会提交。"),
+    GuideTip("campus.operation.sportsStudent.1", "体育课信息", "查看体育课信息", "先核对体育课信息，再点下方的「体育课成绩」查成绩和作业。"),
+    GuideTip("campus.operation.sportsGrades.1", "体育课成绩", "按课程找体育作业", "在成绩列表中找到课程，有「体育作业」入口时点开查看。"),
+    GuideTip("campus.operation.sportsWork.1", "体育课作业", "查一门体育课的作业", "点「选择体育课程」，从体育课成绩中选一门课查看作业。"),
+    GuideTip("campus.operation.event.1", "赛事详情", "核对赛事详情", "从赛事列表或「我的报名」选中赛事，查看学校返回的详情。"),
+    GuideTip("campus.operation.registerEvent.1", "赛事报名", "确认赛事报名", "先选中要参加的赛事，点「核对信息」检查报名对象后再确认。"),
+    GuideTip("campus.operation.withdrawEvent.1", "撤销赛事报名", "撤销已有报名", "从「我的报名」选择赛事，核对赛事后再确认撤销。"),
+
+    GuideTip("campus.operation.openMessage.1", "打开消息并标为已读", "打开前核对消息", "确认打开后消息可能标为已读，想稍后再看可直接返回。"),
+    GuideTip("campus.operation.uploadLeave.1", "上传请假证明", "先传材料再填申请", "选择不超过 6 MB 的证明文件，确认上传后可从回执继续填写申请。"),
+    GuideTip("campus.operation.applyLeave.1", "申请请假", "填写请假申请", "选好假别，点日历设置起止时间，填写原因后再核对提交。"),
+    GuideTip("campus.operation.withdrawLeave.1", "撤回请假申请", "撤回待审批申请", "从请假记录中选择仍在审批的申请，核对假别和时间后再确认撤回。"),
+    GuideTip("campus.operation.cancelLeave.1", "销假", "办理销假", "从请假记录中选中待销假的申请，核对请假时间后再确认销假。")
+)

@@ -1,6 +1,12 @@
 package cn.xjtu.launcher
 
 import androidx.compose.ui.test.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.createComposeRule
 import cn.xjtu.launcher.data.AuthState
@@ -12,11 +18,72 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-mdpi")
 class AppearanceTest {
     @get:Rule val ui = createComposeRule()
+
+    private fun assertAccountLabelsFit() {
+        for (label in listOf("登录校园账号", "登录后同步课表")) {
+            val layout = mutableListOf<TextLayoutResult>()
+            ui.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { Assert.assertTrue(it(layout)) }
+            val text = layout.single()
+            Assert.assertEquals(label, 1, text.lineCount)
+            Assert.assertEquals(label, label.length, text.getLineEnd(0, visibleEnd = true))
+            Assert.assertFalse(label, text.isLineEllipsized(0))
+            Assert.assertTrue(label, text.getLineRight(0) <= text.size.width)
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun compactPortraitKeepsAccountAndAvatarActionsSeparate() {
+        ui.setContent {
+            LauncherTheme {
+                Box(Modifier.width(320.dp)) {
+                    Profile(AuthState(), { _,_,_,_ -> }, {}, {}, {}, {}, Wallpaper(null, {}, {}),
+                        "", false, {}, false, {})
+                }
+            }
+        }
+        assertAccountLabelsFit()
+        ui.onNodeWithText("更换头像").assertIsDisplayed().performClick()
+        ui.onNodeWithText("恢复默认配色").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").performClick()
+        ui.onNodeWithText("登录校园账号").performClick()
+        ui.onNodeWithText("登录并同步课表").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi")
+    fun compactLandscapeUsesTheFullColumnForAccountText() {
+        ui.setContent {
+            LauncherTheme {
+                // Leave room for navigation, cutouts and system bars on a small phone.
+                Box(Modifier.width(612.dp)) {
+                    Profile(AuthState(), { _,_,_,_ -> }, {}, {}, {}, {}, Wallpaper(null, {}, {}),
+                        "", false, {}, false, {})
+                }
+            }
+        }
+        assertAccountLabelsFit()
+        ui.onNodeWithText("更换头像").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("恢复默认配色").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("账号管理").performScrollTo().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("尚未登录").assertIsDisplayed()
+        ui.onNodeWithContentDescription("返回").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("校园登录").assertIsDisplayed().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("登录并同步课表").performScrollTo().assertIsDisplayed()
+    }
 
     @Test fun profileOpensIndependentPages() {
         var picked = false
@@ -32,8 +99,11 @@ class AppearanceTest {
             ui.waitForIdle()
         }
         fun back() {
-            ui.onNodeWithContentDescription("返回").performClick()
+            // The portrait header scrolls with the settings. The display mode row can
+            // move Back off-screen after scrolling to the theme color controls.
+            ui.onNodeWithContentDescription("返回").performScrollTo().assertIsDisplayed().performClick()
             ui.waitForIdle()
+            ui.onNodeWithContentDescription("返回").assertDoesNotExist()
         }
         tap("账号管理")
         ui.onNodeWithText("尚未登录").assertExists()

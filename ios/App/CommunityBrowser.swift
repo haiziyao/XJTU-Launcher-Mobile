@@ -120,7 +120,7 @@ struct CommunityBrowser: UIViewRepresentable {
                 for: parent.entry)
             startup = Task { [weak view] in
                 guard let cookie = cookies.first, cookie.isHTTPOnly, let view else {
-                    if active { parent.error = "无法创建社区会话" }
+                    if active { parent.error = Fault.cookie.report() }
                     return
                 }
                 await view.configuration.websiteDataStore.httpCookieStore.setCookie(cookie)
@@ -180,7 +180,7 @@ struct CommunityBrowser: UIViewRepresentable {
                 http.mimeType == "text/html"
             else {
                 decisionHandler(.cancel)
-                if active { parent.error = "社区页面暂不可用" }
+                if active { parent.error = Fault.page.report() }
                 return
             }
             decisionHandler(.allow)
@@ -192,7 +192,7 @@ struct CommunityBrowser: UIViewRepresentable {
             startup?.cancel()
             startup = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                if let self, active, parent.loading { parent.error = "社区加载超时，请重试" }
+                if let self, active, parent.loading { parent.error = Fault.page.report() }
             }
         }
 
@@ -211,7 +211,7 @@ struct CommunityBrowser: UIViewRepresentable {
                             "document.body.innerText.trim() === '加载失败，请刷新重试'")
                         guard active && !Task.isCancelled else { return }
                         if failed as? Bool == true {
-                            parent.error = "页面资源加载失败，请重试"
+                            parent.error = Fault.resource.report()
                             return
                         }
                         parent.loading = false
@@ -219,12 +219,12 @@ struct CommunityBrowser: UIViewRepresentable {
                     }
                     try? await Task.sleep(for: .milliseconds(250))
                 }
-                if active && !Task.isCancelled { parent.error = "页面加载超时" }
+                if active && !Task.isCancelled { parent.error = Fault.page.report() }
             }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            if active && (error as NSError).code != NSURLErrorCancelled { parent.error = "社区页面加载失败，请重试" }
+            if active && (error as NSError).code != NSURLErrorCancelled { parent.error = Fault.page.report() }
         }
 
         func webView(
@@ -234,7 +234,7 @@ struct CommunityBrowser: UIViewRepresentable {
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            if active { parent.error = "网页进程已退出，请重新打开" }
+            if active { parent.error = Fault.renderer.report() }
         }
 
         private func handleWriter(_ writer: CommunityWriterBridge, _ prompt: String, _ value: String) -> String? {

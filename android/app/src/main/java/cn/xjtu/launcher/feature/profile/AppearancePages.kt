@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import cn.xjtu.launcher.design.*
 import cn.xjtu.launcher.design.components.*
+import cn.xjtu.launcher.guides.guideTarget
 import cn.xjtu.launcher.platform.wallpaper.Wallpaper
 import kotlinx.coroutines.*
 import kotlin.math.roundToInt
@@ -39,15 +40,16 @@ internal fun Adjust(label: String, value: Int, range: IntRange, unit: String = "
 }
 
 @Composable
-private fun Choices(items: List<String>, selected: Int, select: (Int) -> Unit) {
+private fun Choices(items: List<String>, selected: Int, modifier: Modifier = Modifier, select: (Int) -> Unit) {
     val shape = RoundedCornerShape(13.dp)
     val look = LocalLook.current
     val rail = if (look.glass) Modifier.skinPanel(shape, strong = true, print = false)
         else Modifier.background(look.mist, shape)
-    Row(Modifier.fillMaxWidth().then(rail).padding(4.dp)) {
+    Row(modifier.fillMaxWidth().then(rail).padding(4.dp)) {
         items.forEachIndexed { i, label ->
-            Box(Modifier.weight(1f).clip(shape).background(if (selected == i) Color.White else Color.Transparent)
-                .clickable { select(i) }.heightIn(min = 42.dp), Alignment.Center) {
+            val selection = if (look.dark) look.bloom else Color.White
+            Box(Modifier.weight(1f).clip(shape).background(if (selected == i) selection else Color.Transparent)
+                .selectable(selected == i, role = Role.RadioButton) { select(i) }.heightIn(min = 42.dp), Alignment.Center) {
                 Text(label, color = if (selected == i) LocalLook.current.accent else profileMuted, fontSize = 14.sp)
             }
         }
@@ -58,7 +60,8 @@ private fun Choices(items: List<String>, selected: Int, select: (Int) -> Unit) {
 internal fun WallLayer(image: ImageBitmap) {
     val look = LocalLook.current
     SoftImage(image, Modifier.fillMaxSize())
-    Box(Modifier.fillMaxSize().background(Color(0xff0e1a30).copy(alpha = look.shade / 100f)))
+    val shadeColor = if (look.dark) Color.Black else Color(0xff0e1a30)
+    Box(Modifier.fillMaxSize().background(shadeColor.copy(alpha = look.wallShade)))
 }
 
 @Composable
@@ -66,13 +69,40 @@ internal fun WallpaperPage(wall: Wallpaper) {
     val look = LocalLook.current
     val selected = if (wall.image == null) look.mode else NO_SEASON
     val names = listOf("春", "夏", "秋", "冬")
-    fun choose(mode: Int) {
-        if (mode != NO_SEASON && wall.image != null) wall.clear()
+    var pendingMode by remember(wall.image) { mutableStateOf<Int?>(null) }
+    fun applyMode(mode: Int) {
         look.mode = mode
         look.saveWall()
     }
+    fun choose(mode: Int) {
+        if (mode != NO_SEASON && wall.image != null) pendingMode = mode else applyMode(mode)
+    }
+    pendingMode?.let { mode ->
+        val target = when (mode) {
+            NO_SEASON -> "纯色背景"
+            AUTO_SEASON -> "跟随节气"
+            else -> names[mode] + "季背景"
+        }
+        AlertDialog(
+            onDismissRequest = { pendingMode = null },
+            title = { Text("切换到$target？") },
+            text = {
+                Text("切换会移除本机裁剪的壁纸，相册原图会保留。" +
+                    if (look.dark && mode != NO_SEASON) "季节背景在浅色模式下显示。" else "")
+            },
+            confirmButton = { LauncherTextButton({
+                pendingMode = null
+                wall.clear()
+                applyMode(mode)
+            }) { Text("移除并切换", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { LauncherTextButton({ pendingMode = null }) { Text("取消") } }
+        )
+    }
     LauncherCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("显示模式", fontWeight = FontWeight.SemiBold)
+            Choices(listOf("跟随系统", "浅色", "深色"), look.colorMode,
+                Modifier.guideTarget("profile.appearance.1"), look::chooseColorMode)
             if (wall.image != null || look.season >= 0) {
                 Box(Modifier.fillMaxWidth().height(110.dp).clip(rowShape)) {
                     if (wall.image != null) WallLayer(wall.image)
@@ -86,7 +116,7 @@ internal fun WallpaperPage(wall: Wallpaper) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("四季交大", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text(names.getOrNull(look.solar)?.let { "当前 · ${it}季" } ?: "节气表范围外",
+                Text(if (look.dark) "切回浅色后显示" else names.getOrNull(look.solar)?.let { "当前 · ${it}季" } ?: "节气表范围外",
                     color = profileMuted, fontSize = 12.sp)
             }
             Choices(listOf("关闭", "跟随节气"), when (selected) {
@@ -113,7 +143,7 @@ internal fun WallpaperPage(wall: Wallpaper) {
             }
             Row {
                 LauncherTextButton(wall.choose, Modifier.weight(1f)) { Text(if (wall.image == null) "从相册选择" else "更换壁纸") }
-                LauncherTextButton(wall.clear, Modifier.weight(1f), enabled = wall.image != null) { Text("恢复主题背景") }
+                LauncherTextButton({ pendingMode = look.mode }, Modifier.weight(1f), enabled = wall.image != null) { Text("恢复主题背景") }
             }
             AccentPicker(look)
             if (wall.image != null || look.season >= 0) {
@@ -132,7 +162,7 @@ internal fun WallpaperPage(wall: Wallpaper) {
             Adjust("面板不透明度", look.opacity, 35..100) { look.opacity = it; look.saveWall() }
             Text("背景上的文字", Modifier.padding(16.dp))
             Box(Modifier.padding(horizontal = 16.dp)) {
-                Choices(listOf("自动", "深色", "浅色"), look.ink) { look.ink = it; look.saveWall() }
+                Choices(listOf("自动", "深色字", "浅色字"), look.ink) { look.ink = it; look.saveWall() }
             }
         }
     }
@@ -186,7 +216,8 @@ private fun AccentPicker(look: Appearance) {
                             rgb = (rgb and (255 shl shift).inv()) or (it shl shift)
                         }
                     }
-                    if (raw != readableAccent(raw)) Text("为保证文字清晰，界面会使用稍深的颜色。",
+                    if (raw != (if (look.dark) darkAccent(raw) else readableAccent(raw))) Text(
+                        if (look.dark) "为保证文字清晰，界面会使用稍浅的颜色。" else "为保证文字清晰，界面会使用稍深的颜色。",
                         color = profileMuted, fontSize = 12.sp)
                 }
             },
@@ -213,7 +244,7 @@ internal fun FontPage() {
             Text("数据结构　10:10 – 11:50\n东三 302 · 第 3–4 节", style = look.body)
         }
     }
-    Choices(listOf("标题", "正文"), zone) { zone = it }
+    Choices(listOf("标题", "正文"), zone, Modifier.guideTarget("profile.fonts.1")) { zone = it }
     Text("字体")
     Choices(listOf("系统", "衬线", "手写") + if (look.custom[zone] != null) listOf("本地") else emptyList(),
         f.family) { look.setFace(zone, f.copy(family = it)) }

@@ -17,6 +17,11 @@ test "$(xcrun lipo -archs "$app/Launcher")" = arm64
 test ! -e "$app/embedded.mobileprovision"
 test ! -e "$app/_CodeSignature"
 cmp ../android/app/src/main/assets/openlife/NOTICE.txt "$app/NOTICE.txt"
+cmp OpenSource.txt "$app/OpenSource.txt"
+if LC_ALL=C grep -aqE 'fixtureCampus|selectionSample|UITestSession|cn\.xjtu\.launcher\.ios\.localqa' "$app/Launcher"; then
+    echo 'Unexpected test fixture in device build' >&2
+    exit 1
+fi
 python3 - "$app/Launcher" <<'PYTHON'
 from pathlib import Path
 import sys
@@ -26,6 +31,7 @@ for filename in ("writer.html","writer.js"):
         raise SystemExit(f"Missing bundled editor file {filename}")
 PYTHON
 diff -qr build/seat-plugin "$app/seat-plugin"
+diff -qr ../android/app/src/main/assets/selection "$app/selection"
 test -s "$app/seat-plugin/vendor/three/three.min.js"
 stage=$(mktemp -d "$PWD/build/preview.XXXXXXXX")
 mkdir "$stage/Payload"

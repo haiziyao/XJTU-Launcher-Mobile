@@ -17,6 +17,19 @@ import org.json.JSONObject
 
 private fun command(op: String) = JSONObject().put("op", op)
 
+// Newest first. A corrected calendar replaces the previous bounds of the same term.
+internal fun mergeTermRanges(
+    known: List<Pair<LocalDate, LocalDate>>,
+    incoming: List<Pair<LocalDate, LocalDate>>
+): List<Pair<LocalDate, LocalDate>> = buildList {
+    for (range in incoming + known) {
+        val (start, end) = range
+        if (start > end || any { start <= it.second && it.first <= end }) continue
+        add(range)
+        if (size == 12) break
+    }
+}
+
 internal class SchoolModel(
     private val store: LocalProfileStore,
     private val requestNative: (JSONObject) -> JSONObject = { call(it) },
@@ -25,7 +38,9 @@ internal class SchoolModel(
 ) : ViewModel() {
     var auth by mutableStateOf(AuthState())
         private set
-    var day by mutableStateOf(campusToday())
+    var today by mutableStateOf(campusToday())
+        private set
+    var day by mutableStateOf(today)
         private set
     var courses by mutableStateOf(emptyList<Course>())
         private set
@@ -94,12 +109,22 @@ internal class SchoolModel(
             while (session == active) {
                 val result = withContext(NonCancellable) { withContext(io) { requestNative(request) } }
                 if (result.optString("status") != "challenge") {
-                    return if (session == active) result else failure("SessionExpired")
+                    if (session != active) return failure("SessionExpired")
+                    val code = result.optString("code")
+                    if (result.optString("status") == "error" && (code == "SessionExpired" || code == "CredentialsRequired")) {
+                        // Reuse the timetable's offline recovery path. A background
+                        // prefetch must not move the user away from their current tab.
+                        fail(code, result, requestLogin = interactive)
+                    }
+                    return result
                 }
                 pending = result.getLong("id")
                 if (!interactive) return failure("MfaRequired")
                 currentCoroutineContext().ensureActive()
-                if (session != active || promptAnswer != null) return failure("Superseded")
+                if (session != active) return failure("Superseded")
+                // A second prompt cannot replace the one on screen. Only cancel
+                // this challenge; the first service still owns a valid session.
+                if (promptAnswer != null) return failure("MfaRequired")
                 val answer = CompletableDeferred<String?>()
                 servicePrompt = parseChallenge(result)
                 promptAnswer = answer
@@ -112,14 +137,26 @@ internal class SchoolModel(
             return failure("SessionExpired")
         } finally { pending?.let { dispose("cancel", "id", it) } }
     }
-    private var challengeId: Long? = null
+    private data class PendingChallenge(val id: Long, val week: LocalDate)
+    private var pendingChallenge: PendingChallenge? = null
     private var pendingLogin: LocalLogin? = null
     private var automatic = false
     private var restoring = false
     private var generation = 0L
+    private data class WeekRequest(val monday: LocalDate, val force: Boolean)
+    private var pendingWeek by mutableStateOf<WeekRequest?>(null)
+    val syncing get() = pendingWeek != null
+    fun savedAt(date: LocalDate) = weeks[date.monday()]?.fetchedAt
     private val weeks = mutableStateMapOf<LocalDate, SavedWeek>()
-    fun termStart(day: LocalDate): LocalDate? = weeks.values.flatMap { it.terms }
-        .filter { day in it.first..it.second }.maxOfOrNull { it.first }
+    fun termRanges() = weeks.values.flatMap { it.terms }.distinct().sortedBy { it.first }
+    // The picker uses published dates. Week labels and recurrence use the Monday
+    // of week one, even when the pager asks for the Monday before opening day.
+    fun termStart(day: LocalDate): LocalDate? {
+        val ranges = termRanges()
+        val term = ranges.lastOrNull { day in it.first..it.second }
+            ?: ranges.firstOrNull { day < it.first && day >= it.first.monday() }
+        return term?.first?.monday()
+    }
     // Disk snapshots remain visible during restore, but never suppress a new login's first query.
     private val freshWeeks = mutableSetOf<LocalDate>()
 
@@ -155,7 +192,10 @@ internal class SchoolModel(
             val login = profile.login
             postgraduate = login.graduate
             weeks.clear()
-            weeks.putAll(profile.weeks)
+            // Older snapshots saved a separate calendar for each fetched week.
+            val restoredTerms = mergeTermRanges(emptyList(),
+                profile.weeks.values.sortedByDescending { it.fetchedAt }.flatMap { it.terms })
+            weeks.putAll(profile.weeks.mapValues { (_, week) -> week.copy(terms = restoredTerms) })
             courses = weeks.values.flatMap { it.courses }
             auth = AuthState(policy = login.policy, account = login.name, offline = true)
             if (login.password.isEmpty()) {
@@ -168,7 +208,7 @@ internal class SchoolModel(
     }
 
     private fun offlineStatus(message: String): String {
-        val week = weeks[day.monday()] ?: return "$message · 本周暂无缓存"
+        val week = weeks[day.monday()] ?: return "$message · ${day.weekRange()}没有本地缓存"
         return "$message · 上次同步 ${syncLabel(week.fetchedAt)}"
     }
 
@@ -178,9 +218,10 @@ internal class SchoolModel(
     }
 
     private fun invalidate() {
+        pendingWeek = null
         generation++
-        challengeId?.let { dispose("cancel", "id", it) }
-        challengeId = null
+        pendingChallenge?.let { dispose("cancel", "id", it.id) }
+        pendingChallenge = null
         pendingLogin = null
         automatic = false
         restoring = false
@@ -206,12 +247,13 @@ internal class SchoolModel(
         invalidate()
         session?.let { dispose("logout", "session", it) }
         session = null
+        campusData?.clear()
         campusData = null
         auth = AuthState()
         weeks.clear()
         courses = emptyList()
         status = null
-        day = campusToday()
+        day = today
     }
 
     override fun onCleared() = releaseSession()
@@ -232,10 +274,17 @@ internal class SchoolModel(
     }
 
     fun answer(value: String) {
-        val id = challengeId ?: return
+        val challenge = pendingChallenge ?: return
         if (auth.busy) return
         auth = auth.copy(busy = true, error = null)
-        send(command("answer").put("id", id).put("value", value))
+        send(command("answer").put("id", challenge.id).put("value", value), challenge.week)
+    }
+
+    fun updateToday(current: LocalDate) {
+        if (current == today) return
+        val follow = day == today
+        today = current
+        if (follow) select(current)
     }
 
     fun select(date: LocalDate) {
@@ -264,15 +313,17 @@ internal class SchoolModel(
     private fun query(force: Boolean) {
         val active = session ?: return
         if (auth.challenge != null || auth.busy) return
+        val request = WeekRequest(day.monday(), force)
+        if (pendingWeek == request) return
         invalidate()
-        freshWeeks.remove(day.monday())
-        status = "正在同步本周课表…"
-        send(command("week").put("force", force).put("session", active).put("monday", day.monday().toString()))
+        freshWeeks.remove(request.monday)
+        pendingWeek = request
+        status = "正在同步${day.weekRange()}" + if (request.monday in weeks) "，保留上次课表。" else "…"
+        send(command("week").put("force", force).put("session", active).put("monday", request.monday.toString()))
     }
 
-    private fun send(request: JSONObject) {
+    private fun send(request: JSONObject, week: LocalDate = day.monday()) {
         val ticket = ++generation
-        val week = day.monday()
         // A JNI call may finish after logout or replacement. Always reclaim its handles.
         viewModelScope.launch {
             withContext(NonCancellable) {
@@ -288,10 +339,11 @@ internal class SchoolModel(
     }
 
     private fun accept(reply: JSONObject, week: LocalDate) {
-        challengeId = null
+        pendingChallenge = null
+        pendingWeek = null
         when (reply.getString("status")) {
             "challenge" -> {
-                challengeId = reply.getLong("id")
+                pendingChallenge = PendingChallenge(reply.getLong("id"), week)
                 auth = auth.copy(busy = false, challenge = parseChallenge(reply))
                 tab = PROFILE
             }
@@ -300,11 +352,13 @@ internal class SchoolModel(
                 val active = reply.getLong("session")
                 freshWeeks.clear()
                 session = active
-                campusData = CampusData { kind, interactive, params -> campus(active, kind, interactive, params) }
+                campusData = CampusData(walletCache = store.walletCache(login.owner, disk)) { kind, interactive, params ->
+                    campus(active, kind, interactive, params)
+                }
                 if (accountKey != login.owner) {
                     weeks.clear()
                     courses = emptyList()
-                    day = campusToday()
+                    day = today
                 }
                 postgraduate = login.graduate
                 val returnHome = !automatic || auth.challenge != null
@@ -318,11 +372,30 @@ internal class SchoolModel(
                 if (returnHome) tab = HOME
                 query(false)
             } else {
+                // A verification chain resumes the original request, even after a Monday rollover.
+                // An empty response has no lesson dates with which to detect a week mismatch.
+                if (week != day.monday()) {
+                    if (auth.challenge != null) tab = SCHEDULE
+                    auth = AuthState(policy = auth.policy, account = auth.account)
+                    query(false)
+                    return
+                }
                 val rows = readCourses(reply, week)
-                val bounds = readTerms(reply).ifEmpty { weeks[week]?.terms.orEmpty() }
-                weeks.remove(week)
-                weeks[week] = SavedWeek(reply.getLong("fetchedAt"), rows, bounds)
-                if (weeks.size > 6) weeks.remove(weeks.minBy { it.value.fetchedAt }.key)
+                val known = weeks.values.sortedByDescending { it.fetchedAt }.flatMap { it.terms }
+                val incoming = readTerms(reply)
+                val bounds = if (reply.optBoolean("offline")) mergeTermRanges(incoming, known)
+                    else mergeTermRanges(known, incoming)
+                // Validate first. An older offline result must not evict the week being viewed.
+                val updated = SavedWeek(reply.getLong("fetchedAt"), rows, bounds)
+                weeks[week] = updated
+                if (weeks.size > 6) {
+                    weeks.remove(weeks.filterKeys { it != week }.minBy { it.value.fetchedAt }.key)
+                }
+                // Keep one account's calendar on every retained week, including after a correction.
+                // Evicting a week must neither erase a semester nor revive an obsolete range.
+                for ((date, saved) in weeks.toMap()) {
+                    if (saved.terms != bounds) weeks[date] = saved.copy(terms = bounds)
+                }
                 freshWeeks.retainAll(weeks.keys)
                 if (reply.optBoolean("offline")) freshWeeks.remove(week) else freshWeeks.add(week)
                 courses = weeks.values.flatMap { it.courses }
@@ -330,7 +403,7 @@ internal class SchoolModel(
                 val snapshot = weeks.toMap()
                 persist { store.updateWeeks(owner, snapshot) }
                 status = if (reply.optBoolean("offline")) {
-                    "离线 · 上次同步 ${syncLabel(reply.getLong("fetchedAt"))}"
+                    "离线 · 上次同步 ${syncLabel(updated.fetchedAt)}"
                 } else null
                 if (auth.challenge != null) tab = SCHEDULE
                 auth = AuthState(policy = auth.policy, account = auth.account)
@@ -339,7 +412,8 @@ internal class SchoolModel(
         }
     }
 
-    private fun fail(code: String, reply: JSONObject? = null) {
+    private fun fail(code: String, reply: JSONObject? = null, requestLogin: Boolean = true) {
+        pendingWeek = null
         val message = if (session == null) loginMessage(code, auth.challenge,
             reply?.optString("stage").orEmpty(), reply?.optString("detail").orEmpty(),
             reply?.optInt("httpStatus") ?: 0, pendingLogin?.policy) else when (code) {
@@ -356,18 +430,20 @@ internal class SchoolModel(
             invalidate()
             session?.let { dispose("logout", "session", it) }
             session = null
+            campusData?.clear()
             campusData = null
             if (rejected) persist { store.forgetPassword(owner) }
             auth = AuthState(policy = auth.policy, account = account, error = message, offline = account != null)
             if (account != null) status = offlineStatus(message)
-            if (!auto || rejected) {
+            if (requestLogin && (!auto || rejected)) {
                 tab = PROFILE
                 loginRequested = true
             }
         } else {
             if (auth.challenge != null) tab = SCHEDULE
             auth = AuthState(policy = auth.policy, account = auth.account)
-            status = if (weeks.containsKey(day.monday())) "$message · 仍显示上次同步的课表" else message
+            status = if (weeks.containsKey(day.monday())) "$message · 仍显示上次同步的课表"
+                else "$message · ${day.weekRange()}没有本地缓存"
         }
     }
 

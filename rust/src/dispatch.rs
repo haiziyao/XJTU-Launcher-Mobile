@@ -7,18 +7,22 @@ use zeroize::Zeroizing;
 pub(crate) static RUNTIME: LazyLock<std::io::Result<Runtime>> = LazyLock::new(|| {
     Builder::new_multi_thread()
         .worker_threads(2)
+        .thread_stack_size(8 * 1024 * 1024)
         .enable_all()
         .build()
 });
 
 pub(crate) async fn request(v: Value) -> Result<Value, Error> {
     match v["op"].as_str().ok_or(Error::Rejected)? {
+        "teachingDay" => {
+            crate::teaching::day(&v, crate::timetable::campus_time(chrono::Utc::now())?)
+        }
         "networkChanged" => session::network_changed(),
-        "login" => session::login(v).await,
+        "login" => Box::pin(session::login(v)).await,
         "week" => session::week(&v).await,
         "openSite" | "closeSite" => session::site(&v).await,
         "communityFeed" => session::community_feed(&v).await,
-        "campus" => session::campus(&v).await,
+        "campus" => Box::pin(session::campus(&v)).await,
         "logout" => session::logout(&v),
         "answer" | "cancel" => session::answer(v).await,
         _ => Err(Error::Rejected),
