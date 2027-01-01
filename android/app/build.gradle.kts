@@ -10,7 +10,8 @@ android {
     namespace = "cn.xjtu.launcher"
     compileSdk = 35
     defaultConfig {
-        applicationId = "cn.xjtu.launcher.preview"
+        applicationId = providers.gradleProperty("appId").getOrElse("cn.xjtu.launcher.preview")
+        manifestPlaceholders["appLabel"] = providers.gradleProperty("appLabel").getOrElse("XJTU Launcher")
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
@@ -96,7 +97,11 @@ val preparePreview by tasks.registering(Exec::class) {
     outputs.dir(layout.buildDirectory.dir("native"))
     outputs.upToDateWhen { false }
     workingDir(rootProject.projectDir)
-    commandLine("bash", "prepare-preview.sh")
+    if (System.getProperty("os.name").lowercase().contains("win")) {
+        commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "prepare-preview.ps1")
+    } else {
+        commandLine("bash", "prepare-preview.sh")
+    }
 }
 tasks.named("preBuild") { dependsOn(preparePreview) }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
