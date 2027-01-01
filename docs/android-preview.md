@@ -141,7 +141,7 @@ APK 生成在 android/app/build/outputs/apk/debug/app-debug.apk。Gradle 的 pre
 
 ## 更新配置
 
-构建时显式传入版本码，例如 `-PpreviewCode=29`。默认清单为 https://xjtu-launcher.cn/mobile/preview/latest.json 。提供非空 -PupdateUrl 可固定到其他测试端点，显式为空时仅在检查成功后记录用户填写的 HTTPS 地址。清单内的 APK 地址必须与清单同源。preview.7 起，官方预览包改由官网签名网关加速，仅接受一次跳转到 dl.xjtu-launcher.cn 同名文件。其他地址仍不跟随跳转。我的 → 检查更新 也支持手动选择更高版本的同签名本地 APK。详见[升级验收](android-updates.md)。
+默认版本码取自 [release.json](../dev-tools/release.json)，可用 `-PpreviewCode` 覆盖做本地测试。团队发布遵循[开发者手册](../dev-tools/README.md)。默认清单为 https://xjtu-launcher.cn/mobile/preview/latest.json 。提供非空 -PupdateUrl 可固定到其他测试端点，显式为空时仅在检查成功后记录用户填写的 HTTPS 地址。清单内的 APK 地址必须与清单同源。preview.7 起，官方预览包改由官网签名网关加速，仅接受一次跳转到 dl.xjtu-launcher.cn 同名文件。其他地址仍不跟随跳转。我的 → 检查更新 也支持手动选择更高版本的同签名本地 APK。详见[升级验收](android-updates.md)。
 
 构建后在 android 目录按实际版本生成清单。脚本不会上传或发布。
 

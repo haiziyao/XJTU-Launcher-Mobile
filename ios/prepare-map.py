@@ -28,8 +28,10 @@ if not apk.exists() and "LAUNCHER_MAP_APK" not in os.environ:
             raise SystemExit("Existing map assets found. Set LAUNCHER_MAP_APK to verify their source or move them out of build/seat-plugin.")
         print("No local map package. Building without a seat map.")
         raise SystemExit(0)
-if hashlib.sha256(apk.read_bytes()).hexdigest() != digest:
-    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the verified preview.24 APK.")
+# Release jobs use the same seat files in a digest-pinned, resources-only ZIP.
+bundle_digest = (Path(__file__).resolve().parents[1] / 'dev-tools/maps.sha256').read_text().strip()
+if hashlib.sha256(apk.read_bytes()).hexdigest() not in (digest, bundle_digest):
+    raise SystemExit("Unexpected Android map source. Set LAUNCHER_MAP_APK to the pinned ZIP or verified preview.24 APK.")
 with tempfile.TemporaryDirectory(dir=build) as stage, zipfile.ZipFile(apk) as z:
     prefix = "assets/seat-plugin/"
     root = Path(stage) / "plugin"

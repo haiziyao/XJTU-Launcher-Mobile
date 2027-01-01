@@ -13,7 +13,7 @@ Android 登录成功后会在设备上加密保存登录信息和最近六周课
 
 ### Android Preview 43 和 iOS Preview 10
 
-从「校园」搜「课程查询」，可选择「我的课程」或「选课」。已修读和在学的课程可按开课状态筛选，点进课程就能看作业和资料，无需填写课程号。教材可以从课表选课名，场馆可以按校区和运动项目筛选。窄屏布局和加载失败后的重试操作也有改进。
+「我的课程」可按开课状态筛选，点进课程查看作业和资料，无需输入课程号。选课可按分类浏览，教材可从课表选课名查询。优化小屏布局和加载失败后的重试操作。
 
 ### Android 使用教程与教室地图
 
@@ -39,6 +39,10 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 **预排只保存在本机。** 日历按每门课的第一志愿检查上课时间冲突。正式选退课仍需在学校系统操作。详见[选课使用说明与数据范围](docs/course-selection.md)。
 
+## 参与开发
+
+先读[开发者工具与发版手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)）。协作者可创建 `dev-0.2.1` 等版本分支、向版本分支提 PR，或直接推送 `dev`。发版前更新 `dev-tools/release.json` 并运行 `python3 dev-tools/release.py sync`。从 `dev` 提 PR 到 `main`，由 Owner 直接合并，或由协作者在 Owner 批准后合并。
+
 ## 源码与构建
 
 | 目录 | 内容 | 开发入口 |
@@ -49,7 +53,7 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 空闲教室的地图为可选的本地资源。Android 构建和 iOS 的 `prepare-map.py` 会检查同级 `XJTU-Launcher-Private/target/room-assets/room-plugin/index.html`，也可将环境变量 `LAUNCHER_ROOM_PLUGIN` 指向含 `index.html` 的可信目录。资源缺失时仍可用原生列表查询教室。两端均通过已登录的校园会话读取教务排课，无法获取实时在场人数。
 
-构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.3.0`。公开仓库和 GitHub Actions 构建均不含图书馆和空闲教室的地图资源。地图由本地打包时单独提供。移动端使用同级 Olympus 的 Login Core 源码，包含图书馆 L06、校园卡扫码消费、跨学期校历和社区目录超时修复。全新检出 Olympus 提交 `1e466541bf452833587a37e8be8381ff109df4ad` 后，在移动端仓库运行以下命令。已有本地修改的工作区先检查差异，只应用尚未包含的补丁。
+构建前请将 [xjtu-olympus](https://github.com/haiziyao/xjtu-olympus) 放在本仓库同级目录，供 Rust 引用 Charon 源码。仓库锁定的 Login Core 为 `0.3.0`。公开仓库和普通 CI 均不含图书馆和空闲教室地图。授权的本地打包与受保护的发布任务从团队私有仓库单独取得核验过的资源包。移动端使用同级 Olympus 的 Login Core 源码，包含图书馆 L06、校园卡扫码消费、跨学期校历和社区目录超时修复。全新检出 Olympus 提交 `1e466541bf452833587a37e8be8381ff109df4ad` 后，在移动端仓库运行以下命令。已有本地修改的工作区先检查差异，只应用尚未包含的补丁。
 
 ```sh
 git -C ../xjtu-olympus apply "$PWD/rust/login-core-l06.patch"

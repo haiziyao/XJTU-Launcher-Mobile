@@ -7,3 +7,9 @@
 - 技术参考与项目决策放 docs/，个人学习笔记放仓库外。涉及 Charon 或 Login Core 时，若存在先读 ~/Developer/Task_List/xjtu-olympus/03-Login-Core-实现交接.md，再核对源码现状。
 - 默认使用合成数据和离线测试。不要提交凭据、签名文件、真实校园响应或用户信息。尽量复用工具链，避免重复下载和大体积缓存。
 - 个人 Git 身份只配置在本仓库。推送、发布、对外发言按用户授权范围执行。
+
+## 协作与发布
+
+- 先读 [开发者工具](dev-tools/README.md)。长期分支为 `dev` 和 `main`，日常开发从 `dev` 拉版本分支，协作者可向版本分支提 PR，也可直接推 dev。发版前运行 `python3 dev-tools/release.py sync` 并提交 README 和版本文件。
+- 集成复测后先取得负责人同意，再提同仓 `dev → main` PR。群内只分享脱敏摘要与 PR 链接。haiziyao 作为 Owner 可以直接合并。其他协作者必须取得 Owner 对当前 SHA 的批准，追加提交后重新确认。正式发版走合并后的受保护任务。未经明确授权不推送、合并、发消息或部署。
+- 项目资源与专用凭据密文归团队私库。私人备份和解密身份不进入团队工作区、移动端仓库或 CI。用合成数据测试，更新发版逻辑时运行 `python3 -m unittest discover -s dev-tools`。
