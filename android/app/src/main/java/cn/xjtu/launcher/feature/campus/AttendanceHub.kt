@@ -1,10 +1,12 @@
 package cn.xjtu.launcher.feature.campus
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -13,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,10 +76,53 @@ private suspend fun loadAttendance(data: CampusData, kind: String, period: Atten
     }
 }
 
+// A semester overview is only useful when it includes every page of the range.
+// The school API is paged by 50; attendance is small enough to fetch all pages
+// once and compute one consistent total (punches keep their explicit paging).
+private suspend fun loadAllAttendance(
+    data: CampusData, kind: String, period: AttendancePeriod
+): AttendancePage {
+    val first = loadAttendance(data, kind, period, 1)
+    if (kind != "attendance" || first.problem != null || !first.more) return first
+    val firstRows = first.rows ?: return first
+    val cards = first.cards.toMutableList()
+    val rows = firstRows.toMutableList()
+    val days = first.days.toMutableList()
+    var total = first.total
+    var page = 1
+    var more = first.more
+    var problem: String? = null
+    while (more && page < 40) {
+        page++
+        val next = loadAttendance(data, kind, period, page)
+        if (next.problem != null) {
+            problem = next.problem
+            more = false
+            break
+        }
+        val nextRows = next.rows
+        if (nextRows == null || nextRows.size != next.cards.size) {
+            problem = "部分考勤记录无法核对，当前仅显示已读取的页面。"
+            more = false
+            break
+        }
+        if (next.cards.isEmpty()) {
+            more = false
+            break
+        }
+        cards += next.cards
+        rows += nextRows
+        days += next.days
+        total = next.total ?: total
+        more = next.more
+    }
+    return AttendancePage(cards, rows, days, more, problem, total)
+}
+
 @Composable
 internal fun AttendanceHub(
     target: Destination, data: CampusData, ink: Color, back: () -> Unit,
-    open: (String, JSONObject) -> Unit
+    termStart: LocalDate? = null, open: (String, JSONObject) -> Unit
 ) {
     val op = target.item
     val punches = op.kind == "punches"
@@ -85,7 +131,11 @@ internal fun AttendanceHub(
         op.fields.firstOrNull { it.optString("key") == name }?.optString("initial").orEmpty())
     var period by remember(target) {
         val last = attendanceDate(initial("to")) ?: campusToday()
-        val first = attendanceDate(initial("from"))?.takeIf { it <= last } ?: last.minusDays(6)
+        val passedFrom = target.initial.optString("from").takeIf { it.isNotBlank() }?.let(::attendanceDate)
+        val first = passedFrom?.takeIf { it <= last }
+            ?: termStart?.takeIf { it <= last }
+            ?: attendanceDate(initial("from"))?.takeIf { it <= last }
+            ?: last.minusDays(6)
         mutableStateOf(AttendancePeriod(first, last))
     }
     var page by remember(target) { mutableIntStateOf(initial("page").toIntOrNull()?.takeIf { it in 1..10000 } ?: 1) }
@@ -95,12 +145,17 @@ internal fun AttendanceHub(
     var loading by remember(data, target, period, page) { mutableStateOf(true) }
     var flagged by remember(data, target, period) { mutableStateOf(target.initial.optBoolean("flagged")) }
     val request = AttendanceRequest(period, page, reload)
+    val semesterView = termStart != null && period.from == termStart
     LaunchedEffect(data, target, request) {
         // A restored scroll position belongs only to the page that opened the detail view.
         target.initial.remove("index")
         target.initial.remove("offset")
         loading = true
-        result = loadAttendance(data, op.kind, request.period, request.page)
+        result = if (op.kind == "attendance" && request.page == 1 && semesterView) {
+            loadAllAttendance(data, op.kind, request.period)
+        } else {
+            loadAttendance(data, op.kind, request.period, request.page)
+        }
         loading = false
     }
     val list = rememberSaveable(target, period, page, saver = LazyListState.Saver) {
@@ -129,7 +184,10 @@ internal fun AttendanceHub(
             Row(Modifier.weight(1f).then(dateGuide).clickable(onClickLabel = "选择日期") { edit = true }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(Icons.Rounded.DateRange, "选择日期", Modifier.size(19.dp), tint = look.accent)
-                Text(period.caption(), color = profileInk, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                val periodCaption = if (!punches && termStart != null && period.from == termStart) {
+                    "本学期 · ${period.caption()}"
+                } else period.caption()
+                Text(periodCaption, color = profileInk, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             }
             if (!punches) LauncherTextButton({ details(period) }, Modifier.guideTarget("academic.records.1")) {
                 Text("查看打卡明细", color = look.accent)
@@ -146,9 +204,13 @@ internal fun AttendanceHub(
             if (day != null) sameDay = loadAttendance(data, "punches", AttendancePeriod(day, day), 1)
         }
         val count = rows?.count { it.flagged } ?: 0
+        val normalCount = rows?.count { it.status == "出勤" || it.status == "正常" } ?: 0
+        val otherCount = rows?.let { (it.size - count - normalCount).coerceAtLeast(0) } ?: 0
         // Keep the filter actionable even if this page has no flagged records.
         val onlyIssues = flagged && !rows.isNullOrEmpty()
-        val indices = current.cards.indices.filter { i -> !onlyIssues || rows?.get(i)?.flagged == true }
+        val indices = current.cards.indices
+            .filter { i -> !onlyIssues || rows?.getOrNull(i)?.flagged == true }
+            .sortedBy { i -> if (rows?.getOrNull(i)?.flagged == true) 0 else 1 }
         LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (punches) item {
                 Text("打卡记录仅供核对，出勤结果以课程考勤为准。", color = ink, fontSize = 13.sp)
@@ -163,10 +225,42 @@ internal fun AttendanceHub(
             } else if (current.cards.isEmpty()) item {
                 LauncherCard { Text(if (punches) "本页暂无打卡记录" else "本页暂无课程考勤记录", Modifier.padding(16.dp)) }
             }
+            if (!punches && rows != null && rows.isNotEmpty()) item {
+                LauncherCard {
+                    Column(
+                        Modifier.fillMaxWidth().skinPanel(strong = true).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.FactCheck, null, tint = look.accent, modifier = Modifier.size(20.dp))
+                            Text(
+                                if (termStart != null && period.from == termStart) "本学期考勤总览" else "所选时段考勤总览",
+                                color = profileInk, fontWeight = FontWeight.Bold, fontSize = 16.sp
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AttendanceStat("总记录", "${rows.size} 条", look.accent, Modifier.weight(1f))
+                            AttendanceStat("正常", "$normalCount 条", Color(0xFF129A77), Modifier.weight(1f))
+                            AttendanceStat("异常", "$count 条", if (count > 0) MaterialTheme.colorScheme.error else profileMuted, Modifier.weight(1f))
+                            if (otherCount > 0) AttendanceStat("其他", "$otherCount 条", profileMuted, Modifier.weight(1f))
+                        }
+                        if (count > 0) {
+                            Text("异常考勤已置顶，可点「只看异常」单独查看。", color = profileMuted, fontSize = 12.sp)
+                        } else if (rows.isNotEmpty()) {
+                            Text("当前学期暂无异常考勤记录。", color = profileMuted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
             if (count > 0 || onlyIssues) item {
                 Row(Modifier.fillMaxWidth().skinPanel().padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (punches) "本页 $count 条无效打卡" else "本页 $count 条异常考勤",
+                    Text(
+                        when {
+                            punches -> "本页 $count 条无效打卡"
+                            semesterView -> "共 $count 条异常考勤"
+                            else -> "本页 $count 条异常考勤"
+                        },
                         Modifier.weight(1f), color = profileInk, fontWeight = FontWeight.SemiBold)
                     LauncherTextButton({ flagged = !flagged }) { Text(if (onlyIssues) "显示全部" else "只看异常") }
                 }
@@ -202,7 +296,7 @@ internal fun AttendanceHub(
             }
         }
     }
-    if (edit) AttendanceDates(period, { edit = false }) { next ->
+    if (edit) AttendanceDates(period, termStart, { edit = false }) { next ->
         edit = false
         if (next == period) {
             if (!loading) reload++
@@ -246,14 +340,27 @@ private fun SameDayPunches(page: AttendancePage?, retry: () -> Unit, all: () -> 
 }
 
 @Composable
-private fun AttendanceDates(initial: AttendancePeriod, close: () -> Unit, apply: (AttendancePeriod) -> Unit) {
+private fun AttendanceDates(
+    initial: AttendancePeriod, termStart: LocalDate?, close: () -> Unit,
+    apply: (AttendancePeriod) -> Unit
+) {
     var from by remember { mutableStateOf(initial.from) }
     var to by remember { mutableStateOf(initial.to) }
     var pick by remember { mutableStateOf<String?>(null) }
     LauncherSheet("选择日期", close) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf(1 to "今天", 7 to "近 7 天", 30 to "近 30 天").forEach { (count, label) ->
-                LauncherTextButton({ to = campusToday(); from = to.minusDays(count - 1L) }) { Text(label) }
+        val today = campusToday()
+        val quick = buildList {
+            if (termStart != null && termStart <= today) add("本学期" to (termStart to today))
+            add("今天" to (today to today))
+            add("近 7 天" to (today.minusDays(6) to today))
+            add("近 30 天" to (today.minusDays(29) to today))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            quick.forEach { (label, range) ->
+                LauncherTextButton(
+                    { from = range.first; to = range.second },
+                    modifier = Modifier.weight(1f)
+                ) { Text(label, fontSize = 12.sp, maxLines = 1) }
             }
         }
         val format = DateTimeFormatter.ofPattern("yyyy年M月d日")
@@ -273,5 +380,17 @@ private fun AttendanceDates(initial: AttendancePeriod, close: () -> Unit, apply:
             if (label == "开始日期") from = it else to = it
             pick = null
         }
+    }
+}
+
+@Composable
+private fun AttendanceStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f))
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(label, color = profileMuted, fontSize = 11.sp, maxLines = 1)
+        Text(value, color = color, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
     }
 }

@@ -1,11 +1,13 @@
 package cn.xjtu.launcher.feature.campus
 
+import android.content.Context
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -15,7 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -111,12 +115,19 @@ internal fun WalletHistoryPage(
 }
 
 @Composable
-internal fun Wallet(tools: CampusTools, reload: Int, ink: Color, historyPage: Boolean = false) {
+internal fun Wallet(
+    tools: CampusTools,
+    reload: Int,
+    ink: Color,
+    historyPage: Boolean = false,
+    initialCategory: SpendingCategory? = null
+) {
     val today = campusNow().campusTime().toLocalDate()
     var period by rememberSaveable { mutableStateOf(if (historyPage) WalletPeriod.Week else WalletPeriod.Month) }
     var from by rememberSaveable { mutableLongStateOf(today.withDayOfMonth(1).toEpochDay()) }
     var to by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var picking by remember { mutableStateOf(false) }
+
     val (start, end) = period.dates(today, LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to))
     key(tools, today, start, end) {
         var history by remember { mutableStateOf<WalletHistory?>(null) }
@@ -133,14 +144,21 @@ internal fun Wallet(tools: CampusTools, reload: Int, ink: Color, historyPage: Bo
             walletFault(result.error)?.report()
         }
         val summary: @Composable () -> Unit = {
-            WalletSummary(history, loading, start, end, period, historyPage, choose = {
-                if (it == WalletPeriod.Custom) picking = true else period = it
-            }, retry = { retry++ })
+            WalletSummary(
+                data = history,
+                loading = loading,
+                from = start,
+                to = end,
+                period = period,
+                historyPage = historyPage,
+                choose = { if (it == WalletPeriod.Custom) picking = true else period = it },
+                retry = { retry++ }
+            )
         }
         if (landscape) SplitPanes(left = .44f, first = {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { summary() }
-        }, second = { WalletRows(history, loading, today, ink, null) })
-        else WalletRows(history, loading, today, ink, summary)
+        }, second = { WalletRows(history, loading, today, ink, null, initialCategory) })
+        else WalletRows(history, loading, today, ink, summary, initialCategory)
     }
     if (picking) WalletDates(start, end, today, { picking = false }) { a, b ->
         from = a.toEpochDay()
@@ -211,24 +229,99 @@ private val WalletHistory.ledgerReady: Boolean
 @Composable
 private fun WalletSummary(
     data: WalletHistory?, loading: Boolean, from: LocalDate, to: LocalDate,
-    period: WalletPeriod, historyPage: Boolean, choose: (WalletPeriod) -> Unit, retry: () -> Unit
+    period: WalletPeriod, historyPage: Boolean,
+    choose: (WalletPeriod) -> Unit, retry: () -> Unit
 ) {
+    val context = LocalContext.current
+    val look = LocalLook.current
+    val dark = look.dark
+    val prefs = remember(context) { context.getSharedPreferences(CARD_PREFS_NAME, Context.MODE_PRIVATE) }
+    var thresholdCents by remember { mutableLongStateOf(prefs.getLong(KEY_LOW_BALANCE_CENTS, 2000L)) }
+    var showSettings by remember { mutableStateOf(false) }
+    var webAction by remember { mutableStateOf<CardJumpAction?>(null) }
+
     val rows = data?.rows.orEmpty()
     val totals = remember(rows) { walletTotals(rows) }
-    val days = ChronoUnit.DAYS.between(from, to) + 1
+    val days = (ChronoUnit.DAYS.between(from, to) + 1).coerceAtLeast(1)
     val complete = data?.ledgerReady == true && !loading && totals.uncertain == 0
     val available = complete || rows.size > totals.uncertain
+    val amount = data?.balanceCents
+    val isLowBalance = thresholdCents > 0L && amount != null && amount < thresholdCents
+
     Column(Modifier.fillMaxWidth().skinPanel(strong = true).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.CreditCard, null, tint = LocalLook.current.accent, modifier = Modifier.size(18.dp))
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.CreditCard, null, tint = look.accent, modifier = Modifier.size(18.dp))
             Text(" 校园卡余额", Modifier.weight(1f), fontSize = 13.sp, color = profileMuted)
-            data?.asOf?.let { Text("流水更新于 " + syncLabel(it), fontSize = 12.sp, color = profileMuted) }
+            val badgeLabel = when {
+                thresholdCents <= 0L -> "提醒已关"
+                isLowBalance -> "低于 ${formatYuan(thresholdCents)} · 建议充值"
+                else -> "低于 ${formatYuan(thresholdCents)} 提醒"
+            }
+            val warnBg = when {
+                isLowBalance && dark -> Color(0xFF471E1A)
+                isLowBalance -> Color(0xFFFFE5DC)
+                dark -> Color(0xFF362B16)
+                else -> Color(0xFFFFF4DC)
+            }
+            val warnInk = when {
+                isLowBalance && dark -> Color(0xFFFF9A8A)
+                isLowBalance -> Color(0xFFB93824)
+                dark -> Color(0xFFFFD485)
+                else -> Color(0xFF8C5B12)
+            }
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(warnBg)
+                    .clickable { showSettings = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(badgeLabel, color = warnInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.Settings, "校园卡提醒设置", tint = warnInk, modifier = Modifier.size(13.dp))
+            }
         }
-        val amount = data?.balanceCents
-        Text(amount?.let { BigDecimal.valueOf(it, 2).yuan() } ?: if (loading) "—" else "暂不可用",
-            color = profileInk, fontSize = if (amount == null) 20.sp else 30.sp,
-            lineHeight = 36.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(amount?.let { BigDecimal.valueOf(it, 2).yuan() } ?: if (loading) "—" else "暂不可用",
+                color = if (isLowBalance) warnColor(dark) else profileInk,
+                fontSize = if (amount == null) 20.sp else 30.sp,
+                lineHeight = 36.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            data?.asOf?.let { Text("更新于 " + syncLabel(it), fontSize = 11.sp, color = profileMuted) }
+        }
+        if (!historyPage) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(look.accent)
+                        .clickable { webAction = CardJumpAction.PAYMENT_QR }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.QrCode2, null, tint = look.onAccent, modifier = Modifier.size(17.dp))
+                        Text("打开付款码", color = look.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .border(1.2.dp, look.accent.copy(alpha = 0.45f), CircleShape)
+                        .clickable { webAction = CardJumpAction.RECHARGE }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.AddCard, null, tint = look.accent, modifier = Modifier.size(17.dp))
+                        Text("一卡通充值", color = look.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
         HorizontalDivider(color = profileMuted.copy(alpha = .16f))
         Options(WalletPeriod.entries, period, { it.title }, choose)
         val dateGuide = if (historyPage) "campus.operation.transactions.1" else "life.wallet.1"
@@ -258,6 +351,13 @@ private fun WalletSummary(
                 Text(label("收入", totals.credits), color = profileMuted, fontSize = 12.sp)
                 Text(if (available) totals.received.yuan() else "—", color = incomeColor, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
+            if (available && days > 1L) {
+                val dailyAvg = totals.spent.divide(BigDecimal.valueOf(days), 2, java.math.RoundingMode.HALF_UP)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("日均支出", color = profileMuted, fontSize = 12.sp)
+                    Text("¥" + dailyAvg.toPlainString(), color = profileInk, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                }
+            }
         }
         if (data != null && !data.complete) {
             Text("已核实 ${data.covered.size}/$days 天，其余日期的流水可能不完整。", color = caution, fontSize = 12.sp)
@@ -280,17 +380,53 @@ private fun WalletSummary(
             }
         }
     }
+    if (showSettings) {
+        WalletSettingsDialog(
+            currentThresholdCents = thresholdCents,
+            onSave = { newThreshold ->
+                thresholdCents = newThreshold
+                prefs.edit()
+                    .putLong(KEY_LOW_BALANCE_CENTS, newThreshold)
+                    .apply()
+                showSettings = false
+            },
+            onDismiss = { showSettings = false }
+        )
+    }
+    webAction?.let { action ->
+        CampusWebPortalDialog(
+            target = InAppWebTarget(
+                title = if (action == CardJumpAction.PAYMENT_QR) "交大一卡通 · 付款码" else "交大一卡通 · 充值",
+                subtitle = "应用内登录一次，之后自动保持会话",
+                url = NCARD_SSO_H5_URL
+            ),
+            onDismiss = { webAction = null }
+        )
+    }
 }
+
+private fun warnColor(dark: Boolean) = if (dark) Color(0xFFFF8F80) else Color(0xFFC93342)
 
 @Composable
 private fun WalletRows(
-    data: WalletHistory?, loading: Boolean, today: LocalDate, ink: Color, summary: (@Composable () -> Unit)?
+    data: WalletHistory?,
+    loading: Boolean,
+    today: LocalDate,
+    ink: Color,
+    summary: (@Composable () -> Unit)?,
+    initialCategory: SpendingCategory? = null
 ) {
     val all = data?.rows.orEmpty()
+    val categoryShares = remember(all) { computeCategoryShares(all) }
     var mode by rememberSaveable { mutableStateOf(Breakdown.Ledger) }
     var detail by remember(data) { mutableStateOf<ToolRow?>(null) }
     // Display exactly the rows in the selected subtotal, without interpreting its rendered label.
-    var filter by remember(data) { mutableStateOf<Pair<String, List<ToolRow>>?>(null) }
+    var filter by remember(data, initialCategory) {
+        val initMatch = initialCategory?.let { target ->
+            categoryShares.firstOrNull { it.category == target }?.let { it.category.label to it.rows }
+        }
+        mutableStateOf<Pair<String, List<ToolRow>>?>(initMatch)
+    }
     val rows = filter?.second ?: all
     val days = remember(rows) { rows.groupBy { it.transaction?.date } }
     val groups = remember(all, days, mode) {
@@ -302,8 +438,20 @@ private fun WalletRows(
     }
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(filter, mode) { scroll.scrollToItem(0) }
-    LazyColumn(Modifier.fillMaxSize(), state = scroll, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = scroll, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (summary != null) item { summary() }
+        if (categoryShares.isNotEmpty()) {
+            item(key = "category-shares") {
+                WalletCategoryBreakdownCard(
+                    shares = categoryShares,
+                    activeCategoryLabel = filter?.first,
+                    onSelectCategory = { chosen ->
+                        filter = chosen?.let { it.category.label to it.rows }
+                        if (chosen != null) mode = Breakdown.Ledger
+                    }
+                )
+            }
+        }
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).guideTarget("life.wallet.2")
                 .skinPanel(print = false).padding(horizontal = 6.dp)) {

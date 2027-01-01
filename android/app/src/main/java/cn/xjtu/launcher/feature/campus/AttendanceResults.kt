@@ -28,6 +28,22 @@ internal data class AttendancePreview(
     val flagged get() = status in setOf("缺勤", "旷课", "缺课", "迟到", "早退", "异常", "无效")
 }
 
+// The school API mixes Chinese and English status labels. Normalize only
+// unambiguous codes; unknown values stay visible instead of being guessed.
+internal fun normalizeAttendanceStatus(raw: String?): String? {
+    val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return when (value.uppercase().replace('-', '_').replace(' ', '_')) {
+        "NORMAL", "PRESENT", "ATTEND", "ATTENDANCE" -> "正常"
+        "ABSENT", "ABSENCE", "ABSENTEEISM", "TRUANCY" -> "缺勤"
+        "LATE" -> "迟到"
+        "EARLY_LEAVE", "EARLYLEAVE" -> "早退"
+        "LEAVE", "EXCUSED" -> "请假"
+        "INVALID" -> "无效"
+        "ABNORMAL" -> "异常"
+        else -> value
+    }
+}
+
 private val pageFields = mapOf("page" to "页码", "page_size" to "每页条数", "total" to "总数")
 private val courseFields = mapOf(
     "id" to "编号", "date" to "日期", "course" to "课程", "start" to "开始", "end" to "结束",
@@ -100,7 +116,14 @@ internal fun attendancePreviews(kind: String, data: JSONObject?, cards: List<JSO
             }
             val timing = listOfNotNull(date, row.field("week")?.let { "第 $it 周" }, period).joinToString(" · ")
             val location = listOfNotNull(place, row.field("teacher")).joinToString(" · ")
-            results.add(AttendancePreview(course ?: "课程名未提供", row.field("status")?.trim() ?: "状态未提供", timing, location))
+            results.add(
+                AttendancePreview(
+                    course ?: "课程名未提供",
+                    normalizeAttendanceStatus(row.field("status")) ?: "状态未提供",
+                    timing,
+                    location
+                )
+            )
         }
     }
     return results

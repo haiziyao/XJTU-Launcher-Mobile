@@ -135,6 +135,35 @@ fn stage(result: &service::Result<Value>) -> &'static str {
     }
 }
 
+const KNOWN_FAILURE_REASONS: &[&str] = &[
+    "未识别 CAS 密码登录表单",
+    "无法识别 CAS 认证配置",
+    "无法确认 CAS 二次验证配置",
+    "业务回调重复跳转",
+    "认证跳转次数过多",
+    "未授权的认证跳转",
+    "禁止重放认证表单",
+    "登录跳转地址无效",
+    "未授权的 CAS 回调",
+    "CAS 缺少回调",
+    "CAS 公钥格式无效",
+];
+
+fn failure_reason(result: &service::Result<Value>) -> Option<String> {
+    match result {
+        Err(service::Error::Request(RequestError::Unexpected(reason)))
+            if KNOWN_FAILURE_REASONS.iter().any(|known| *known == *reason) =>
+        {
+            Some((*reason).to_owned())
+        }
+        Err(service::Error::Request(RequestError::Unexpected(_))) => None,
+        Err(service::Error::Request(RequestError::Network(step) | RequestError::Http(step, _))) => {
+            Some((*step).to_owned())
+        }
+        _ => None,
+    }
+}
+
 pub(super) async fn measured(
     queued: Instant,
     params: &Value,
@@ -148,6 +177,7 @@ pub(super) async fn measured(
         .await;
     let returned = Instant::now();
     let source = stage(&result);
+    let reason = failure_reason(&result);
     let mut reply = tools::response("enrollment", result)
         .and_then(|reply| present("enrollment", params, reply))
         .unwrap_or_else(failure);
@@ -155,7 +185,7 @@ pub(super) async fn measured(
     // Core does not expose its CAS lock, token, read or decode boundaries separately.
     // The bridge queue covers session lookup and scheduling, not Core's CAS lock.
     let core = (returned - started).saturating_sub(interaction);
-    reply["enrollmentDiagnostics"] = json!({
+    let mut diagnostics = json!({
         "stage": source,
         "bridgeQueueMs": (started - queued).as_millis(),
         "coreMs": core.as_millis(),
@@ -163,6 +193,10 @@ pub(super) async fn measured(
         "presentationMs": (finished - returned).as_millis(),
         "totalMs": (finished - queued).as_millis(),
     });
+    if let Some(reason) = reason {
+        diagnostics["reason"] = json!(reason);
+    }
+    reply["enrollmentDiagnostics"] = diagnostics;
     Ok(reply)
 }
 
@@ -265,7 +299,7 @@ mod tests {
             assert_eq!(reply["code"], code);
             assert_eq!(sample["stage"], phase);
             assert!(!sample.to_string().contains("synthetic"));
-            assert_eq!(sample.as_object().unwrap().len(), 6);
+            assert!(matches!(sample.as_object().unwrap().len(), 6 | 7));
         }
         assert_eq!(stage(&Err(S::Authorization("学籍"))), "siteAuthorization");
         assert_eq!(stage(&Err(S::Schema("学籍"))), "parse");

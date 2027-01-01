@@ -1,5 +1,8 @@
 package cn.xjtu.launcher.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +39,7 @@ internal data class ToolPage(
     val summary: String = "", val note: String = "", val rows: List<ToolRow> = emptyList(),
     val choices: List<Choice> = emptyList(), val buildings: List<Choice> = emptyList(),
     val error: String? = null, val wallet: Balance? = null, val rooms: List<RoomResult> = emptyList(),
-    val notice: NoticeBody? = null
+    val notice: NoticeBody? = null, val nextPage: Int? = null
 )
 
 private fun money(cents: Long) = BigDecimal.valueOf(cents, 2).let {
@@ -120,15 +123,29 @@ internal fun toolPage(kind: String, reply: JSONObject): ToolPage {
                 List(seats.length()) { ToolRow(seats.getString(it)) }.sortedBy { it.title })
         }
         "notices" -> {
-            reply.optJSONObject("data")?.let { return ToolPage(notice = NoticeBody.read(it)) }
-            val items = reply.getJSONArray("data")
-            ToolPage(rows = List(items.length()) {
-                val row = items.getJSONObject(it)
-                ToolRow(row.getString("title"), url = row.getString("url"))
-            })
+            val data = reply.optJSONObject("data")
+            if (data != null) {
+                val items = data.optJSONArray("items")
+                if (items != null) {
+                    return ToolPage(
+                        rows = noticeRows(items),
+                        nextPage = data.optInt("nextPage", 0).takeIf { it > 0 }
+                    )
+                }
+                return ToolPage(notice = NoticeBody.read(data))
+            }
+            ToolPage(rows = noticeRows(reply.getJSONArray("data")))
         }
         else -> error("Unknown campus service")
     }
+}
+
+private fun noticeRows(items: JSONArray): List<ToolRow> = List(items.length()) {
+    val row = items.getJSONObject(it)
+    val detail = listOf("date", "category").mapNotNull { key ->
+        row.optString(key).trim().takeIf { value -> value.isNotEmpty() && value != "null" }
+    }.joinToString(" · ")
+    ToolRow(row.getString("title"), detail = detail, url = row.getString("url"))
 }
 
 // The owning CampusData is replaced on login. Keep only a bounded number of
@@ -230,6 +247,8 @@ internal class CampusTools(
     private val cache = linkedMapOf<ToolQuery, Entry>()
     private val locks = listOf("wallet", "roomOptions", "rooms", "areas", "seats", "notices").associateWith { Mutex() }
     var roomLocation: Pair<String, String>? = null
+    var version by mutableIntStateOf(0)
+        private set
     private var generation = 0L
     private var seatGeneration = 0L
     fun clear() {
@@ -237,8 +256,12 @@ internal class CampusTools(
         ledger.invalidate()
         cache.clear()
         roomLocation = null
+        version++
     }
-    fun cached(query: ToolQuery) = cache[query]?.takeIf { it.date == currentDay() }?.page
+    fun cached(query: ToolQuery): ToolPage? {
+        version
+        return cache[query]?.takeIf { it.date == currentDay() }?.page
+    }
 
     suspend fun load(query: ToolQuery, force: Boolean, interactive: Boolean = true): ToolPage {
         val ticket = generation
@@ -291,11 +314,13 @@ internal class CampusTools(
                 cache.remove(query)
                 cache[query] = Entry(page, now() + ttl, page.wallet?.asOf?.campusTime()?.toLocalDate() ?: currentDay())
                 if (cache.size > 20) cache.remove(cache.keys.first())
+                version++
             }
             "SessionExpired", "Superseded", "CredentialsRequired" -> { clear(); onExpired() }
-            "PartialWallet", "WalletDate" -> cache.remove(query)
+            "PartialWallet", "WalletDate" -> { cache.remove(query); version++ }
             else -> if (old != null && cached(query) != null) {
                 cache.remove(query)
+                version++
                 return old.copy(error = "Stale")
             }
         }

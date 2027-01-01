@@ -43,6 +43,7 @@ import cn.xjtu.launcher.guides.guideTarget
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 internal class Operation(val spec: JSONObject) {
     val kind = spec.getString("kind")
@@ -287,7 +288,10 @@ internal fun OperationResultCard(card: JSONObject, open: (String, JSONObject) ->
 }
 
 @Composable
-internal fun OperationPage(target: Destination, data: CampusData, ink: Color, back: () -> Unit, open: (String, JSONObject) -> Unit) {
+internal fun OperationPage(
+    target: Destination, data: CampusData, ink: Color, back: () -> Unit, open: (String, JSONObject) -> Unit
+) {
+    val termStart = LocalCampusTermStart.current
     val item = target.item
     if (target.needsCourseBrowser()) return LearningBrowser(target, data, ink, back, open)
     if (item.kind in reportKinds && !item.write) return AcademicOperationPage(target, data, ink, back, open)
@@ -311,7 +315,7 @@ internal fun OperationPage(target: Destination, data: CampusData, ink: Color, ba
         return
     }
     if (!item.write) when (item.kind) {
-        "attendance", "punches" -> return AttendanceHub(target, data, ink, back, open)
+        "attendance", "punches" -> return AttendanceHub(target, data, ink, back, termStart, open)
         "transactions" -> return WalletHistoryPage(data, ink, back, open)
         "teachers", "departments", "drive", "driveUsage", "textbooks" -> return ResourceHub(target, data, ink, back, open)
         "busLines" -> return BusLinesPage(target, data, ink, back, open)
@@ -675,3 +679,4 @@ internal fun OperationPage(target: Destination, data: CampusData, ink: Color, ba
         }
     }
 }
+internal val LocalCampusTermStart = staticCompositionLocalOf<LocalDate?> { null }

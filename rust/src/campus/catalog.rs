@@ -39,10 +39,15 @@ pub(super) fn number(p: &Value, k: &'static str) -> Result<u64> {
     p[k].as_u64().filter(|&n| n > 0).ok_or(Error::Input(k))
 }
 fn page(p: &Value) -> Result<u32> {
-    if p.get("page").is_none() {
+    let Some(value) = p.get("page") else {
         return Ok(1);
-    }
-    u32::try_from(number(p, "page")?)
+    };
+    let raw = value
+        .as_u64()
+        .or_else(|| value.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+        .filter(|&n| n > 0)
+        .ok_or(Error::Input("page"))?;
+    u32::try_from(raw)
         .ok()
         .filter(|&n| n <= 10000)
         .ok_or(Error::Input("page"))
@@ -244,7 +249,10 @@ fn display_fields(value: Value, submissions: bool) -> Result<Value> {
                             | "grade"
                             | "year"
                             | "distance"
+                            | "original_distance"
                             | "duration"
+                            | "used_time"
+                            | "record_status"
                             | "match_id"
                             | "match_name"
                             | "run_time"
@@ -746,7 +754,7 @@ routes!(anonymous, public, is_public, s: PublicServices, p,
             json!({"available":a.available.value().map(|v|display(json!(v))).transpose()?,"locked":a.locked.value().map(|v|display(json!(v))).transpose()?}),
         )
     };
-    "notices", "生活", "校园公告", "channel" => {
+    "notices", "生活", "校园公告", "channel page?" => {
         use service::Channel::*;
         let channel = match string(p, "channel")? {
             "dean" => Dean,
@@ -761,12 +769,28 @@ routes!(anonymous, public, is_public, s: PublicServices, p,
         if p.get("url").is_some() {
             return notices::article(channel, string(p, "url")?).await;
         }
+        if p.get("page").is_some() {
+            let pg_num = page(p)?;
+            let page_data = s
+                .notices()
+                .page(channel, if pg_num <= 1 { None } else { Some(pg_num) })
+                .await?;
+            return Ok(json!({
+                "items": page_data.items.into_iter().map(|n| json!({
+                    "title": n.title,
+                    "url": n.url,
+                    "date": n.date,
+                    "category": n.category
+                })).collect::<Vec<_>>(),
+                "nextPage": page_data.next_page
+            }));
+        }
         Ok(Value::Array(
             s.notices()
                 .latest(channel)
                 .await?
                 .into_iter()
-                .map(|n| json!({"title":n.title,"url":n.url}))
+                .map(|n| json!({"title":n.title,"url":n.url,"date":n.date,"category":n.category}))
                 .collect(),
         ))
     };

@@ -164,14 +164,65 @@ internal fun RoomLookup(
 
 @Composable
 internal fun SeatList(tools: CampusTools, reload: Int, generation: Int, choose: (String, String, String) -> Unit) {
-    val campus = FilterBar(listOf(Choice("xingqing", "兴庆"), Choice("inno", "创新港"), Choice("yanta", "雁塔")),
-        modifier = Modifier.guideTarget("spaces.library.list.1"))
+    val context = LocalContext.current
+    val look = LocalLook.current
+    val prefs = remember(context) { context.getSharedPreferences("seat_preferences", android.content.Context.MODE_PRIVATE) }
+    var preferredCampus by remember { mutableStateOf(prefs.getString("preferred_library_campus", "xingqing") ?: "xingqing") }
+    var preferredFloor by remember { mutableStateOf(prefs.getString("preferred_library_floor", null)) }
+
+    val campuses = listOf(Choice("xingqing", "兴庆"), Choice("inno", "创新港"), Choice("yanta", "雁塔"))
+    val campus = FilterBar(
+        campuses,
+        preferred = preferredCampus.takeIf { id -> campuses.any { it.id == id } } ?: "xingqing",
+        modifier = Modifier.guideTarget("spaces.library.list.1")
+    )
     val floors = when (campus) {
         "xingqing" -> 2..4
         "inno" -> 1..2
         else -> 1..4
     }
-    val floor = FilterBar(floors.map { Choice("$campus${it}floor", "$it 层") })
+    val floorChoices = floors.map { Choice("$campus${it}floor", "$it 层") }
+    val floor = FilterBar(
+        floorChoices,
+        preferred = preferredFloor?.takeIf { id -> floorChoices.any { it.id == id } }
+    )
+    val isPreferred = preferredCampus == campus && preferredFloor == floor
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            Modifier
+                .background(
+                    if (isPreferred) look.accent.copy(alpha = 0.14f) else look.mist.copy(alpha = 0.6f),
+                    androidx.compose.foundation.shape.CircleShape
+                )
+                .clickable {
+                    if (isPreferred) {
+                        preferredFloor = null
+                        prefs.edit().remove("preferred_library_floor").apply()
+                    } else {
+                        preferredCampus = campus
+                        preferredFloor = floor
+                        prefs.edit()
+                            .putString("preferred_library_campus", campus)
+                            .putString("preferred_library_floor", floor)
+                            .apply()
+                    }
+                }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                if (isPreferred) "★ 已设为默认楼层" else "☆ 设为默认楼层",
+                color = if (isPreferred) look.accent else profileMuted,
+                fontSize = 12.sp,
+                fontWeight = if (isPreferred) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    }
     ToolLoad(tools, ToolQuery("areas", mapOf("floor" to floor)), reload) { options ->
         if (options.choices.isEmpty()) {
             LauncherCard { Text("该层暂无可查询区域", Modifier.padding(16.dp)) }
