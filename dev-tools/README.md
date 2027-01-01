@@ -1,54 +1,36 @@
 # Launcher Mobile 开发者工具与发版手册
 
-版本负责人从 dev 建立当期版本分支，成员从该分支拉取代码。自测完成，提第一个 PR 到 `dev`。团队在合并后的提交上复测，负责人同意后才提第二个 PR 到 `main`，将链接发到群里。**Owner 可以直接合并发版 PR。其他协作者必须先获得 Owner 对最新提交的 Approve。**
+分支名自定，日常改动合入 `dev`。需要测试包时直接选平台。应用发布到官网时走 `dev → main` 的审批流程。
 
 [版本清单](release.json) · [PR 模板](../.github/pull_request_template.md) · [持续集成](../.github/workflows/mobile-ci.yml) · [发版任务](../.github/workflows/mobile-release.yml) · [交接记录](../docs/handoff.md)
 
-> [!IMPORTANT] 首次接入
-> 仓库已完成 Android 43 和 iOS 10 的首次对齐。新成员先按第 2 节准备环境，再按第 1 节加入当期分支。第 6 节供负责人重建发布环境时查阅。
+## 1. 开发与构建
 
-## 1. 分支、权限和版本
-
-### 加入当前版本
-
-以远端 dev 的根 README「参与开发」为准。以下命令在仓库根目录执行，示例为首次加入 Preview 44。已有同名本地分支时直接切换，保留未提交的工作。
+首次开发按第 2 节准备环境。从最新的 `dev` 开始，直接开发或自建分支。多人协作也可以从团队约定的分支开始。
 
 ```bash
-git fetch origin --prune
-git switch --track origin/dev-0.1.0-preview.44
+git fetch origin
+git switch dev
+git pull --ff-only origin dev
 sh dev-tools/install-hooks.sh
-git switch -c feat/course-filter
+git switch -c course-filter
 ```
 
-向当期版本分支提 PR。版本负责人在下一轮开始时从最新 dev 建分支，并同步根 README 的当前分支行、示例和本手册。开发版本取分支名去掉 dev- 前缀后的部分。开发期保留已发布的包号和链接，确定发布范围后再同步版本清单。
+最后一行可选，分支叫什么都可以。提交前按[仓库首页](../README.md#参与开发)的开发版本写标题，类型见第 4 节。自测后提 PR 到 `dev`，有写权限也可直接推送。
 
-```mermaid 一个版本经过两次评审
-flowchart TD
-    A[从 dev 拉版本分支] --> B[开发、自测和 CI]
-    B --> C[版本 PR 合入 dev]
-    C --> D[复测集成提交，取得负责人同意]
-    D --> E[创建 dev 到 main 的 PR，发到群里]
-    E --> F[负责人核对 SHA 并合并]
-    F --> G[构建、签名、校验、切换和发布记录]
+需要测试包时，在仓库根目录运行 `./dev-tools/build.sh` 选择平台，或直接指定参数。
+
+```bash
+./dev-tools/build.sh android
+./dev-tools/build.sh ios
+./dev-tools/build.sh both
 ```
 
-> [!ASIDE] GitHub 的术语
-> GitLab 的 MR 在 GitHub 叫 [Pull Request](https://docs.github.com/en/pull-requests/reference/pull-requests)。提 PR 时先看 base，箭头右边是目标分支。
+Android 生成 `android/app/build/outputs/apk/debug/app-debug.apk`。iOS 需要 macOS 和 Xcode，生成 `ios/build/Launcher-test-unsigned.ipa`，安装前自行签名。两个测试包均不含私有地图，不改包号、不上传官网。
 
-| 分支 | 来源与去向 | 允许的操作 |
-| --- | --- | --- |
-| `main` | 应用发版仅接收同仓 `dev` | 协作者须通过检查并获 Owner 批准，使用 Create a merge commit。Owner 豁免审批 |
-| `dev` | 有写权限可直推或走 PR | 集成和复测。提发版 PR 后冻结，保留长期分支 |
-| `dev-0.1.0-preview.44` | 从 `dev` 拉出，合回 `dev` | 只发 Android 44 |
-| `dev-ios-0.1.0-preview.11` | 同上 | 只发 iOS 11 |
-| `dev-0.1.0-preview.44-ios.11` | 同上 | 同时发 Android 44 和 iOS 11 |
+GitHub 上选择 Actions → Mobile Build → Run workflow，选分支和 Android、iOS 或 Both，在本次运行的 Artifacts 下载，保留 7 天。工作流需要先进入默认分支，所选分支也要包含构建脚本。
 
-有了 `dev`，Git 无法再创建 `dev/0.1.0-preview.44`，因此版本分支使用短横线。多人可从当期版本分支切出 `feat/名字-功能`、`fix/名字-问题`，通过 PR 合回该版本分支，交给版本负责人统一提集成 PR。有写权限的成员也可直接推送 dev。仅在进入 main 时核对实际发版范围。
-
-Android versionCode 和 iOS CFBundleVersion 分开递增，允许跳过废弃的本地候选号。`release.json` 记录两个平台的最终状态。相对 `main` 哪端增加就发哪端，不能降低另一端。当前仅支持 `0.1.0-preview.N`，更改市场版本前需同步评审客户端、更新清单、服务端和兼容性。
-
-> [!WARN] 合并和上线之间有时间差
-> 构建过程中 `main` 指向待上线的合并提交。线上版本以两端清单和最近一次成功的 GitHub 预发布记录为准。发布失败时先冻结下一轮，按第 7 节恢复。
+正式发版时在 [release.json](release.json) 中分别递增要发布的平台构建号。只增加 Android 就只发 Android，iOS 同理，两端都增加就一起发。
 
 ## 2. 新电脑和首次开发
 
@@ -96,23 +78,11 @@ python3 ios/prepare-map.py
 
 打包前确认上一步均成功。官方签名不会随这些命令提供。签名保管人换机按团队私库 `mobile/README.md` 验证证书、发布账号和 OSS 授权。私人恢复材料由个人单独保管，团队构建不读取任何个人备份。
 
-## 3. 开版本、开发与自测
+## 3. 版本与自测
 
-发版负责人确定发布范围后编辑 dev-tools/release.json 的包号和 notes，运行 `python3 dev-tools/release.py sync` 并提交变更。该命令同步两端下载链接、版本标题、更新段落和 Xcode 构建号。CI 在开发期给出提醒，发版时阻止过期的 README。只有选择自动创建带包号的分支时才需要下面的 start 命令。
+平时开发无需改版本。确定发版范围后，负责人修改 `dev-tools/release.json` 的包号和更新说明，运行 `python3 dev-tools/release.py sync`，检查并提交 README 与版本文件。Android 和 iOS 分别递增，未发布的平台保持不变。
 
-> [!ASIDE] 开始条件
-> 等上个版本上线完成，`origin/main` 和 `dev` 的文件树一致即可。两边的合并提交 SHA 可以不同。
-
-```bash
-git fetch origin --prune
-git switch dev
-git pull --ff-only origin dev
-python3 dev-tools/release.py start --android 44 --ios 11 --notes '修复跨周查询失败后无法重试的问题。'
-```
-
-示例版本和说明须换成本次实际内容。只发一端时省略另一端参数。脚本检查干净工作区、本地与远端 `dev` 是否一致、上一版是否已经合入 `main`，再创建本地版本分支，更新清单、下载链接和 Xcode 两套构建号。补齐 README 的用户说明和 [handoff](../docs/handoff.md) 的测试范围。开发中不上传候选包。
-
-先从 [架构](../docs/architecture.md) 定位修改边界。跨端逻辑优先改 `rust/src`，Android 对接 JNI，iOS 使用 UniFFI。界面改动遵循仓库评审约定。新接口按[错误处理规范](../docs/error-reporting.md)提供错误分类、重试条件和合成用例。
+先从 [架构](../docs/reference/architecture.md) 定位修改边界。跨端逻辑优先改 `rust/src`，Android 对接 JNI，iOS 使用 UniFFI。界面改动遵循仓库评审约定。新接口按[错误处理规范](../docs/reference/error-reporting.md)提供错误分类、重试条件和合成用例。
 
 ```bash
 python3 dev-tools/release.py check
@@ -125,13 +95,13 @@ git diff --check
 git status -sb
 ```
 
-按改动选择本机可运行的平台，其余在 PR 明确写出待验证项。Android 修改 JNI 时先执行 `cargo build --locked --manifest-path rust/Cargo.toml`，再分开跑 `-PhostJni` 与 `-PcalendarTest` 两组单测。打包时禁止带这些测试开关。iOS UI 回归按 [iOS 指南](../docs/ios-preview.md) 指定隔离的模拟器。不得用真实校园响应充当测试夹具。
+按改动选择本机可运行的平台，其余在 PR 明确写出待验证项。Android 修改 JNI 时先执行 `cargo build --locked --manifest-path rust/Cargo.toml`，再分开跑 `-PhostJni` 与 `-PcalendarTest` 两组单测。打包时禁止带这些测试开关。iOS UI 回归按 [iOS 指南](../docs/guides/ios-build.md) 指定隔离的模拟器。不得用真实校园响应充当测试夹具。
 
 ## 4. 推送、提 PR 和通知群聊
 
 ### 提交与 PR 标题
 
-每条普通提交和 PR 标题都用 `[开发版本] 类型(范围): 具体改动`。版本取根 README 的当前开发分支，直推 dev 也一样。方括号后和英文冒号后各留一个空格。范围可省略，使用小写字母、数字、下划线或短横线，例如 android、ios、rust、timetable。写清动作和对象，避免只写“更新”或“修改”。
+每条普通提交和 PR 标题都用 `[开发版本] 类型(范围): 具体改动`。版本取根 README 的当前开发版本，与分支名无关。方括号后和英文冒号后各留一个空格。范围可省略，使用小写字母、数字、下划线或短横线，例如 android、ios、rust、timetable。写清动作和对象，避免只写“更新”或“修改”。
 
 ```text
 [0.1.0-preview.44] feat(android): 支持按课程名筛选
@@ -162,11 +132,11 @@ python3 dev-tools/commits.py --push
 
 提交时检查标题，推送前检查新增普通提交。新建远端分支时以 origin/dev 为基线。手工检查可运行 `python3 dev-tools/commits.py --range origin/dev HEAD`。最近一条未推送的提交可用 `git commit --amend` 修正。不要改写共享历史。
 
-Mobile CI 在版本分支、dev 的推送以及合入版本分支、dev、main 的 PR 中检查新增提交，跳过合并提交。PR 标题由评审人核对。直推后 CI 失败不会撤销远端提交。Owner 可将纯文档或白名单内的仓库维护改动快进直推 main，并同步 dev。其他成员沿用 PR 和审批流程。纯文档包括 README.md、README.html、AGENTS.md、PR 模板和 docs 下的 Markdown、HTML。此类改动跳过双端构建。提交检查脚本和指定工作流等维护文件见 release.py 的 TOOLING，仍跑开发 CI。两类改动都无需涨包号，main 只校验，不签名、上传或发版。混入应用代码、资源摘要或版本清单时，必须走正常发版流程。
+普通分支推送时检查提交和工具脚本。推送 dev 或向 dev、main 提 PR 时运行集成测试，纯文档跳过双端构建。PR 标题由评审人核对。直推后 CI 失败不会撤销远端提交。Owner 可将纯文档或白名单内的仓库维护改动快进直推 main，并同步 dev。其他成员沿用 PR 和审批流程。纯文档包括 README.md、README.html、AGENTS.md、PR 模板和 docs 下的 Markdown、HTML。此类改动跳过双端构建。提交检查脚本和指定工作流等维护文件见 release.py 的 TOOLING，仍跑开发 CI。两类改动都无需涨包号，main 只校验，不签名、上传或发版。混入应用代码、资源摘要或版本清单时，必须走正常发版流程。
 
 1. 按功能拆小提交。逐项选择文件，核对差异和新增文件。禁止提交任何凭据、签名库、抓包、真实用户数据或私有地图源码。
-2. 推送当前版本分支，提到 `dev`。按模板填自测 SHA、设备、结果、已知风险和未验证项。Fork 贡献者将目标设为上游 `dev`。也可直接推送 dev。
-3. 版本负责人核对 CI 和差异，合并版本 PR。在最新 `dev` 重测，确认依赖、双端共享逻辑、用户说明、覆盖升级和失败恢复。若要修复，回原版本分支追加提交，再提集成 PR。
+2. 推送自己的分支，提到 `dev`。按模板填自测 SHA、设备、结果、已知风险和未验证项。Fork 贡献者将目标设为上游 `dev`。也可直接推送 dev。
+3. 合并前核对 CI 和差异。在最新 `dev` 重测，确认依赖、双端共享逻辑、用户说明、覆盖升级和失败恢复。若要修复，在开发分支追加提交，再提集成 PR。
 4. **先取得负责人同意**，再从同仓 `dev` 提发版 PR 到 `main`。把链接和摘要发到群内，请负责人核对。冻结期间不合入其他改动。若 SHA 变化，重新自测、重新确认。
 5. 负责人核对目标、实测 SHA、版本号和发布文件。使用 GitHub 的 Create a merge commit，或按下文用 CLI 锁定已审 SHA。不启用自动合并，不删除 `dev`。
 
@@ -229,7 +199,7 @@ PR 链接 / 已测 dev 完整 SHA
 | `PREVIEW_STORE_PASSWORD`、`PREVIEW_KEY_PASSWORD` | 对应签名库和条目的口令 |
 | `SITE_HOST`、`SITE_KNOWN_HOSTS`、`SITE_KEY` | 站点、核验过的主机公钥和强制命令专用身份。OSS 由服务器角色授权，CI 无需私库令牌 |
 
-规则集 require-ci.json 只保护 main。有写权限的协作者可以创建版本分支和直接更新 dev。应用发版合入 main 必须通过检查并由 CODEOWNERS 中的 haiziyao 批准，新增提交会撤销旧批准。Owner 本人仅需合并，无需等另一个人批准。保留 merge commit，关闭合并后自动删除分支。直接 push main 不会发版。
+规则集 require-ci.json 只保护 main。有写权限的协作者可以直接更新 dev。应用发版合入 main 必须通过检查并由 CODEOWNERS 中的 haiziyao 批准，新增提交会撤销旧批准。Owner 本人仅需合并，无需等另一个人批准。保留 merge commit，关闭合并后自动删除分支。直接 push main 不会发版。
 
 ```bash
 repo=haiziyao/XJTU-Launcher-Mobile
@@ -252,4 +222,4 @@ gh api "repos/$repo/rules/branches/dev" --jq '.[].type'
 | 已切换，最后检查失败 | 先核对页面、源站、OSS 和更新客户端。确认仍是同一提交后再重跑收尾。回退入口只影响后续下载 |
 | 已安装的版本有缺陷 | 保留历史包与标签，按正常版本 PR 递增受影响端的构建号发修复版。不要覆盖旧对象、降低版本号或换签名 |
 
-发布记录保留合并 SHA、PR、Actions 链接、两端构建号、字节数、摘要、回读结论以及真机和模拟器的验证范围。Android 依照[升级验收](../docs/android-updates.md)复核数据保留，iOS 依照[自签说明](../docs/ios-preview.md)复核安装与续签。换机时用干净检出复跑构建和恢复检查，验证异机可恢复之后才退役旧电脑。
+发布记录保留合并 SHA、PR、Actions 链接、两端构建号、字节数、摘要、回读结论以及真机和模拟器的验证范围。Android 依照[升级验收](../docs/guides/android-updates.md)复核数据保留，iOS 依照[自签说明](../docs/guides/ios-build.md)复核安装与续签。换机时用干净检出复跑构建和恢复检查，验证异机可恢复之后才退役旧电脑。

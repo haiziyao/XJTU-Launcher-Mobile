@@ -6,15 +6,15 @@
 
 ## 参与开发
 
-当前开发分支为 `dev-0.1.0-preview.44`。加入本轮开发请先读 [开发者手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)），按第 1 节拉分支，第 4 节安装提交检查。下方下载区展示已发布版本。
+当前开发版本为 `0.1.0-preview.44`。分支名自定，最后合入 `dev`。有写权限也可以直接推 `dev`。
 
-每条普通提交和 PR 标题都要写明 **[开发版本] 类型(可选范围): 具体改动**。例如 `[0.1.0-preview.44] fix(android): 修复切换周次后课表未刷新`。新增用 `feat`，修复用 `fix`，文档用 `docs`，完整列表见手册。
-
-功能分支优先合入当期版本分支，再集成到 `dev`。有写权限的成员也可以直推 `dev`。Owner 可快进直推纯文档和指定维护文件到 `main`，同步 `dev`，无需发布新包。应用发版须在集成复测并取得负责人同意后，才从同仓 `dev` 提 PR 到 `main`。Owner 可直接合并，其他成员须获得 Owner 对最新提交的批准。
+- **先看** [开发者手册](dev-tools/README.md)（[离线阅读版](dev-tools/README.html)）和[文档索引](docs/README.md)。
+- **提交** 用 `[0.1.0-preview.44] fix(android): 修复切换周次后课表未刷新` 这样的标题。完整类型见手册第 4 节。
+- **构建** 运行 `./dev-tools/build.sh` 选择 Android、iOS 或双端。打测试包无需修改版本号，也不会发布。
 
 ## 下载与使用
 
-- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 43 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk) · [更新与安装说明](docs/android-updates.md)
+- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 43 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk) · [更新与安装说明](docs/guides/android-updates.md)
 - **iPhone 和 iPad** 支持 iOS / iPadOS 16 及以上。[下载 Preview 10 未签名 IPA](https://xjtu-launcher.cn/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa) · [应用源](https://xjtu-launcher.cn/mobile/ios/source.json) · [自签安装说明](https://xjtu-launcher.cn/ios/)。需自行签名后安装。
 
 Android 登录成功后会在设备上加密保存登录信息和最近六周课表。重启时先恢复课表，再重新认证。登录会话仅保留在进程内。
@@ -45,14 +45,14 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 本科生登录后打开「校园 → 教务 → 选课」，也可在首页添加「选课」快捷方式。按课名、教师、课程号或拼音搜索，点「还缺的」查看培养方案中尚未完成的课。切换学期可查看历年教学班，选择「完整课程库」可查课程资料。清单先显示，第一轮预选人数按需更新。
 
-**预排只保存在本机。** 日历按每门课的第一志愿检查上课时间冲突。正式选退课仍需在学校系统操作。详见[选课使用说明与数据范围](docs/course-selection.md)。
+**预排只保存在本机。** 日历按每门课的第一志愿检查上课时间冲突。正式选退课仍需在学校系统操作。详见[选课使用说明与数据范围](docs/reference/course-selection.md)。
 
 ## 源码与构建
 
 | 目录 | 内容 | 开发入口 |
 | --- | --- | --- |
-| [android/](android/) | Kotlin、Jetpack Compose、JNI | [环境配置与测试](docs/android-preview.md) |
-| [ios/](ios/) | SwiftUI、UniFFI、Xcode 工程 | [模拟器与打包](docs/ios-preview.md) |
+| [android/](android/) | Kotlin、Jetpack Compose、JNI | [环境配置与测试](docs/guides/android-build.md) |
+| [ios/](ios/) | SwiftUI、UniFFI、Xcode 工程 | [模拟器与打包](docs/guides/ios-build.md) |
 | [rust/](rust/) | 两端共享的校园查询、课表缓存与 Charon 服务 | [课表实现](rust/src/timetable.rs) · [离线测试](rust/src/timetable/tests.rs) |
 
 空闲教室的地图为可选的本地资源。Android 构建和 iOS 的 `prepare-map.py` 会检查同级 `XJTU-Launcher-Private/target/room-assets/room-plugin/index.html`，也可将环境变量 `LAUNCHER_ROOM_PLUGIN` 指向含 `index.html` 的可信目录。资源缺失时仍可用原生列表查询教室。两端均通过已登录的校园会话读取教务排课，无法获取实时在场人数。
@@ -63,28 +63,12 @@ Android 课表轻点空白时段默认按周添加，选「仅本次」可添加
 
 直接构建与官网下载包的功能可能有差异。详见[构建差异](docs/handoff.md)。
 
-开发和测试请使用合成数据，避免提交凭据、签名文件、真实校园响应或个人信息。新增功能请遵循[错误提示、错误码与授权上报约定](docs/error-reporting.md)。
+开发和测试请使用合成数据，避免提交凭据、签名文件、真实校园响应或个人信息。新增功能请遵循[错误提示、错误码与授权上报约定](docs/reference/error-reporting.md)。
 
 ## 项目资料
 
-### 开发与测试
-
-| 要做什么 | 阅读入口 |
-| --- | --- |
-| 加入当前版本、提交代码、发版 | [开发者手册](dev-tools/README.md) · [PR 模板](.github/pull_request_template.md) · [版本清单](dev-tools/release.json) |
-| 接手开发、定位代码 | [开发交接](docs/handoff.md) · [源码导读](docs/source-map.md) · [架构与接口边界](docs/architecture.md) |
-| 验证 Android | [环境与测试](docs/android-preview.md) · [覆盖升级验收](docs/android-updates.md) |
-| 验证 iPhone 和 iPad | [模拟器与自签安装](docs/ios-preview.md) · [双端体验对照](docs/ios-android-parity.md) |
-| 接入校园服务 | [错误提示与授权上报](docs/error-reporting.md) · [选课数据范围](docs/course-selection.md) |
-| 核对页面和交互 | [页面与数据接入](docs/mobile-coverage.md) · [视觉与动效](docs/mobile-design-review.md) · [查找课程的操作路径](docs/mobile-service-review.md) |
-| 查找应用图标 | [iOS 原图](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png) · [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) · [背景](android/app/src/main/res/drawable/launcher_paper.xml)） |
-
-### 历史方案与验收记录
-
-以下资料保留当时的方案和测试结果。当前开发分支见[参与开发](#参与开发)，发布版本见[下载与使用](#下载与使用)。
-
-- 早期方案包括[从本周课表到社区入口](docs/first-slice.md)和[跨平台架构调研](docs/dzhz-architecture.md)。
-- Android 验收记录包括 [Preview 14](docs/preview-14.md)、[15](docs/preview-15.md)、[16](docs/preview-16.md) 和 [19](docs/preview-19.md)。
-- [Preview 29 的 25 条反馈与改进计划](docs/preview-29-feedback-plan.md)另有[离线阅读版](docs/preview-29-feedback-plan.html)。
+- [文档索引](docs/README.md)按开发任务组织指南和技术参考。接手已有工作先读[开发交接](docs/handoff.md)。
+- [历史归档](docs/archive/README.md)按平台、版本和主题收录验收、反馈和旧方案。
+- 应用图标见 [iOS 原图](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png)和 [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) · [背景](android/app/src/main/res/drawable/launcher_paper.xml)）。
 
 关联仓库包括 [XJTU Launcher 桌面端](https://github.com/haiziyao/XJTU-Launcher) 和 [Olympus](https://github.com/haiziyao/xjtu-olympus)。首次阅读无需安装 Android Studio、Xcode 或下载编译工具链。

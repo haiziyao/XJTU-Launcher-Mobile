@@ -180,9 +180,9 @@ dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background
 <ul>
 <li><strong>共享数据与构建。</strong> Swift 调用本机构建的 Rust 目录，解析 71 项查询、16 项需确认的操作。两种 ARM64 目标完成编译链接，未签名 iPhone Release 构建核对了地图、许可证、四季资源、相机用途说明及 OpenLife 编辑器。</li>
 <li><strong>离线回归。</strong> 宿主测试覆盖模拟登录与二次验证、六周缓存、日程、预约和反馈。模拟器检查日历、组件、课表、外观、校园分类、2D 与 3D 地图、重启保留偏好和跨层选座。反馈使用内存发送器，未向官网提交记录。</li>
-<li><strong>仍待验证。</strong> 目录可读取不代表每项服务在线可用。<a href="handoff.md">交接记录</a>列出了评教、学籍、体育等接口的既有异常。真机登录、换网与钥匙串恢复、相机识别、实际预约与签到、投稿、覆盖安装和帧率尚未验证。系统权限、安装方式和安全区沿用 iOS 平台行为。</li>
+<li><strong>仍待验证。</strong> 目录可读取不代表每项服务在线可用。<a href="../handoff-2026-12.md">交接记录</a>列出了评教、学籍、体育等接口的既有异常。真机登录、换网与钥匙串恢复、相机识别、实际预约与签到、投稿、覆盖安装和帧率尚未验证。系统权限、安装方式和安全区沿用 iOS 平台行为。</li>
 </ul>
-<p>复核时可从 <a href="ios-preview.md">iOS 预览说明</a>、<a href="../ios/App/Home.swift">日历与微课表</a>、<a href="../ios/App/CampusData.swift">日程同步</a>、<a href="../ios/App/SeatMapView.swift">地图回调</a>、<a href="../ios/App/SessionLibrary.swift">预约队列</a> 和 <a href="error-reporting.md">错误反馈</a> 进入。Android 参照 <a href="../android/app/src/main/java/cn/xjtu/launcher/feature/home/HomeWidgets.kt">首页组件</a>、<a href="../android/app/src/main/java/cn/xjtu/launcher/design/PressFeedback.kt">按压反馈</a> 与 <a href="../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryReview.kt">预约确认</a>。</p>
+<p>复核时可从 <a href="../../guides/ios-build.md">iOS 预览说明</a>、<a href="../../../ios/App/Home.swift">日历与微课表</a>、<a href="../../../ios/App/CampusData.swift">日程同步</a>、<a href="../../../ios/App/SeatMapView.swift">地图回调</a>、<a href="../../../ios/App/SessionLibrary.swift">预约队列</a> 和 <a href="../../reference/error-reporting.md">错误反馈</a> 进入。Android 参照 <a href="../../../android/app/src/main/java/cn/xjtu/launcher/feature/home/HomeWidgets.kt">首页组件</a>、<a href="../../../android/app/src/main/java/cn/xjtu/launcher/design/PressFeedback.kt">按压反馈</a> 与 <a href="../../../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryReview.kt">预约确认</a>。</p>
 </article></main><script>const links=[...document.querySelectorAll('nav a')],heads=[...document.querySelectorAll('article h2')];
 function track(){
  let i=0;

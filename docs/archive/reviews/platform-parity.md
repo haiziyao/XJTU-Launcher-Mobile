@@ -1,5 +1,7 @@
 # iOS 与 Android 日常体验对照
 
+> 历史记录，保留当时的版本和操作方式。当前流程见[文档索引](../../README.md)。
+
 2026 年 12 月 26 日 · Android Preview 26 · iOS 本地开发版
 
 **今天始终用深色，查看其他日期用浅色，翻月不再默认选中同号日期。** 五个主入口、常用操作及动效以 Android Preview 24 和已确认的第 40 版对照稿为准。两端日历按第 32 版修复，Android 已发布 [Preview 26](https://xjtu-launcher.cn/android/)。模拟器使用合成数据，未登录学校账号。
@@ -66,6 +68,6 @@ Android Preview 25 绘制尖角时误关了卡片。Preview 26 已在 Android 15
 
 - **共享数据与构建。** Swift 调用本机构建的 Rust 目录，解析 71 项查询、16 项需确认的操作。两种 ARM64 目标完成编译链接，未签名 iPhone Release 构建核对了地图、许可证、四季资源、相机用途说明及 OpenLife 编辑器。
 - **离线回归。** 宿主测试覆盖模拟登录与二次验证、六周缓存、日程、预约和反馈。模拟器检查日历、组件、课表、外观、校园分类、2D 与 3D 地图、重启保留偏好和跨层选座。反馈使用内存发送器，未向官网提交记录。
-- **仍待验证。** 目录可读取不代表每项服务在线可用。[交接记录](handoff.md)列出了评教、学籍、体育等接口的既有异常。真机登录、换网与钥匙串恢复、相机识别、实际预约与签到、投稿、覆盖安装和帧率尚未验证。系统权限、安装方式和安全区沿用 iOS 平台行为。
+- **仍待验证。** 目录可读取不代表每项服务在线可用。[交接记录](../handoff-2026-12.md)列出了评教、学籍、体育等接口的既有异常。真机登录、换网与钥匙串恢复、相机识别、实际预约与签到、投稿、覆盖安装和帧率尚未验证。系统权限、安装方式和安全区沿用 iOS 平台行为。
 
-复核时可从 [iOS 预览说明](ios-preview.md)、[日历与微课表](../ios/App/Home.swift)、[日程同步](../ios/App/CampusData.swift)、[地图回调](../ios/App/SeatMapView.swift)、[预约队列](../ios/App/SessionLibrary.swift) 和 [错误反馈](error-reporting.md) 进入。Android 参照 [首页组件](../android/app/src/main/java/cn/xjtu/launcher/feature/home/HomeWidgets.kt)、[按压反馈](../android/app/src/main/java/cn/xjtu/launcher/design/PressFeedback.kt) 与 [预约确认](../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryReview.kt)。
+复核时可从 [iOS 预览说明](../../guides/ios-build.md)、[日历与微课表](../../../ios/App/Home.swift)、[日程同步](../../../ios/App/CampusData.swift)、[地图回调](../../../ios/App/SeatMapView.swift)、[预约队列](../../../ios/App/SessionLibrary.swift) 和 [错误反馈](../../reference/error-reporting.md) 进入。Android 参照 [首页组件](../../../android/app/src/main/java/cn/xjtu/launcher/feature/home/HomeWidgets.kt)、[按压反馈](../../../android/app/src/main/java/cn/xjtu/launcher/design/PressFeedback.kt) 与 [预约确认](../../../android/app/src/main/java/cn/xjtu/launcher/feature/campus/LibraryReview.kt)。

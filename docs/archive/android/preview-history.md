@@ -1,4 +1,6 @@
-# Android 手机测试
+# Android 预览版发布与测试记录
+
+> 历史记录，保留当时的版本和操作方式。当前流程见[文档索引](../../README.md)。
 
 Android 8 及以上的 ARM64 测试构建，暂用包名 `cn.xjtu.launcher.preview`。用于验证第七版交互、JNI 和更新流程。首次启动请登录校园账号。课表按上海时区取当周，自动选路、校内直连、WebVPN 可选。preview.8 起，登录成功后保留一份本机加密快照，重启后恢复已同步的最近六周课表并尝试自动登录。旧版升级后需先成功登录一次。默认纯色背景。壁纸和头像需确认裁剪后才在本机保存。旧版壁纸 URI 仍可读取。
 
@@ -8,7 +10,7 @@ Android 8 及以上的 ARM64 测试构建，暂用包名 `cn.xjtu.launcher.previ
 
 - 「我的课程」可以按开课状态筛选。查课程作业、资料或回放时先选课，选课从分类进入。教材支持从课表选课名，也保留按书名检索。
 - 场馆按校区和运动项目筛选，校车按日期和方向选班次。改进窄屏和大字号下的显示，个人页优先给账号文字留出空间。
-- 短暂中断的更新下载可重新获取地址并重试一次。安装器取消或失败后可再次检查，升级结果按启动后的实际版本确认。详见[更新说明](android-updates.md)。
+- 短暂中断的更新下载可重新获取地址并重试一次。安装器取消或失败后可再次检查，升级结果按启动后的实际版本确认。详见[更新说明](../../guides/android-updates.md)。
 
 Android 15 ARM64 模拟器完成 42 → 43 覆盖安装，保留了深色模式与玻璃效果。签名、应用 ID、首次安装时间及安装文件摘要均已核对。348 项离线测试通过。上线后确认 41 和 42 能发现 43，43 不重复提示。未验证实体设备安装流程或真实校园登录。
 
@@ -57,7 +59,7 @@ Android 15 ARM64 模拟器从 41 覆盖安装，签名、应用身份和首次�
 
 [下载 ARM64 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.36-arm64.apk) · [应用内更新清单](https://xjtu-launcher.cn/mobile/preview/latest.json)。版本码 36，27,007,607 字节，SHA-256 为 `93b6e745aef85143e0585cc454f686eaf59ec25dcce30e65ebc17714fdaedb20`。
 
-空闲教室按当前时间给出连续自习时长，补查中楼，可在 3D 楼层、平面图和列表间切换。只有已确认五大节全空的教室才标「全天空闲」。手动节次和实时推荐可以切换。详见[使用说明](../README.md#找自习室)。
+空闲教室按当前时间给出连续自习时长，补查中楼，可在 3D 楼层、平面图和列表间切换。只有已确认五大节全空的教室才标「全天空闲」。手动节次和实时推荐可以切换。详见[使用说明](../../../README.md#找自习室)。
 
 35 在跨楼推荐检查中发现楼名可能被省略，未切换更新清单。Android 15 模拟器从 34 覆盖安装 36，签名、首次安装时间和已安装文件摘要均已核对。两组离线测试去重后通过 126 项，线上升级检查另计。官网与 OSS 版本一致。
 
@@ -65,7 +67,7 @@ Android 15 ARM64 模拟器从 41 覆盖安装，签名、应用身份和首次�
 
 [下载 ARM64 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.34-arm64.apk) · [应用内更新清单](https://xjtu-launcher.cn/mobile/preview/latest.json)。版本码 34，27,001,631 字节，SHA-256 为 `eaf2e27fc3658e52275ba7f20c21da3442482087f275417aa5a931c1979df3ce`。
 
-本科生可在「校园 → 教务 → 选课」按学业缺口、教师、课程号或拼音查课，查看课程资料和历年排课。清单可用后立即展示，可见班次人数单独更新。收藏、志愿调序和按周查冲突只在本机生效。详见[选课说明与数据范围](course-selection.md)。
+本科生可在「校园 → 教务 → 选课」按学业缺口、教师、课程号或拼音查课，查看课程资料和历年排课。清单可用后立即展示，可见班次人数单独更新。收藏、志愿调序和按周查冲突只在本机生效。详见[选课说明与数据范围](../../reference/course-selection.md)。
 
 33 仅用于本机验证。Android 15 模拟器从官网 32 覆盖安装 34，签名与首次安装时间保持一致。两组离线测试合并去重后通过 125 项，加上官网更新检查共 126 项。验证 32、33 均能发现 34，34 不重复提示，更新程序下载的 APK 与清单完全一致。
 
@@ -95,7 +97,7 @@ Android 15 模拟器从 30 覆盖升级至 31，首次安装时间、春季主�
 
 新增横屏侧栏、分栏课表和登录键盘布局。修正校园卡扫码支出，课表标出正在上课和下一节，切周时区分缓存、同步失败和无课。考试按时间分组，作业显示课程与截止提醒。登录失败后可在当前页面切换通道重试，空闲教室按作息推荐节次。新增隐私说明、开源许可和反馈预览。
 
-在 Android 15 模拟器上通过 ADB 从 29 覆盖到 30。首次安装时间、夏季壁纸和玻璃镜面设置都保留。官网和 OSS 回下载的长度与 SHA-256 均匹配候选包。应用更新测试经过下载网关，校验 APK 并确认同版不重复提示。真机系统安装器、真实校园登录与长期使用仍待核实。详见[本轮修复和测试范围](preview-29-feedback-plan.md)。
+在 Android 15 模拟器上通过 ADB 从 29 覆盖到 30。首次安装时间、夏季壁纸和玻璃镜面设置都保留。官网和 OSS 回下载的长度与 SHA-256 均匹配候选包。应用更新测试经过下载网关，校验 APK 并确认同版不重复提示。真机系统安装器、真实校园登录与长期使用仍待核实。详见[本轮修复和测试范围](preview-29-feedback.md)。
 
 ## Preview 29 · 2026 年 12 月 27 日
 
@@ -115,43 +117,13 @@ Android 15 模拟器从 30 覆盖升级至 31，首次安装时间、春季主�
 
 Preview 25 修复了日期标记，但任务卡首次绘制时会立刻关闭。Preview 26 修复了这个问题。点「今天」或日期可展开当天的课程和任务，点卡片外或按返回键收起。今天使用深色底，正在查看的其他日期使用浅色底。只翻月不触发选日或课表请求。切回首页恢复今天，任务卡默认收起。
 
-## 构建
-
-macOS 或 Linux 上使用 JDK 23、Android SDK 35、Build Tools 35.0.0、NDK r27d、Rust 及 Python 3。设置 ANDROID_HOME 和 ANDROID_NDK_HOME，默认使用 ~/Library/Android/sdk 及其中的 ndk-bundle。Rust 需要 aarch64-linux-android 目标。Cargo 依据 [rust/Cargo.lock](../rust/Cargo.lock) 从 crates.io 获取 Login Core 和两个 Charon 库。首次联网准备方法见[开发者手册](../dev-tools/README.md#2-新电脑和首次开发)。
-
-~~~sh
-cd rust
-cargo test --locked
-cargo build --locked
-cd ../android
-./gradlew assembleDebug testDebugUnitTest -PhostJni
-~~~
-
-APK 生成在 android/app/build/outputs/apk/debug/app-debug.apk。Gradle 的 preparePreview 调用 prepare-preview.sh，交叉编译 JNI 动态库，链接 Charon 和 Login Core。-PhostJni 另外用开发机的 rust/target/debug 动态库执行 JNI 测试，省略时跳过该项。首页布局回归可用 ./gradlew -PcalendarTest testDebugUnitTest --tests "*CalendarLayoutTest" 执行，首次运行需要下载 Robolectric 依赖。
-
-要覆盖 JNI 和界面回归，分别执行 `./gradlew -PhostJni :app:testDebugUnitTest` 与 `./gradlew -PcalendarTest :app:testDebugUnitTest`，避免两个类加载器在同一 JVM 重复加载本机动态库。日程卡测试会触发弹窗的实际绘制，再检查任务内容是否仍然可见。
-
 ## 当前边界
 
 - 今天按上海时区计算，浏览月份独立于课表选中日期。横滑切月、切周，点课程查看详情，点周表日期返回日程。按选中日期加载该周，月历仅标记已加载周。接口未返回学期起点，按实际日期选周。
 - 课表底部可添加课程，点课次可编辑、隐藏或恢复。修改单独保存在本机，按账号、本研身份隔离，用 Android Keystore 加密，不向学校写入。退出账号清除会话和内存课表，本地修改保留。
 - 社区通过内嵌 Charon 的 Atlas 目录及传输模块打开 Welcome、Chat 和 OpenLife。仅对 127.0.0.1 放行 HTTP。切站、离开和注销时撤销本地访问，未发送的草稿可能丢失。若访问过程中需额外 WebVPN 交互验证，请在登录页选择 WebVPN 后重试。
-- 校园页提供教务、学堂、生活、体育和办事分类。服务可用性受账号和线路影响，已知接口问题见[交接记录](handoff.md)。
+- 校园页提供教务、学堂、生活、体育和办事分类。服务可用性受账号和线路影响，已知接口问题见[交接记录](../handoff-2026-12.md)。
 - 当前使用测试签名，关闭应用调试。正式版签名方案另定。登录经 Login Core 查询教务学期和课表，因此教务端网络或字段异常也可能影响登录。短信发送必须由用户确认。
-
-## 更新配置
-
-默认版本码取自 [release.json](../dev-tools/release.json)，可用 `-PpreviewCode` 覆盖做本地测试。团队发布遵循[开发者手册](../dev-tools/README.md)。默认清单为 https://xjtu-launcher.cn/mobile/preview/latest.json 。提供非空 -PupdateUrl 可固定到其他测试端点，显式为空时仅在检查成功后记录用户填写的 HTTPS 地址。清单内的 APK 地址必须与清单同源。preview.7 起，官方预览包改由官网签名网关加速，仅接受一次跳转到 dl.xjtu-launcher.cn 同名文件。其他地址仍不跟随跳转。我的 → 检查更新 也支持手动选择更高版本的同签名本地 APK。详见[升级验收](android-updates.md)。
-
-构建后在 android 目录按实际版本生成清单。脚本不会上传或发布。
-
-~~~sh
-python3 preview/manifest.py https://xjtu-launcher.cn/mobile/preview/Launcher-0.1.0-preview.29-arm64.apk '优化页面间距、窄屏课表和图书馆操作布局' > app/build/latest.json
-~~~
-
-## 验证范围
-
-默认测试不连接学校。用 -PhostJni 检查本机 JNI 参数解析和失效会话。发布后可用 VERIFY_PREVIEW=1 执行 PublishedUpdateTest，传入与线上相同的 previewCode 并加 --rerun-tasks。该测试用 HEAD 向下载网关请求签名链接，避免计入官网用户下载。随后用 GET 从 OSS 完整下载并核验 APK，不执行安装。真实登录、短信、设备课表与覆盖安装需另行验证。
 
 ## 2026-12-21 测试包
 

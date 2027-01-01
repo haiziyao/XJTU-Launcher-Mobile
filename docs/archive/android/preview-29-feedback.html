@@ -314,7 +314,7 @@ dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background
 <p><strong>部分具备，回归测试随首批修复一起做。</strong> 发布记录已有 Android 91 项和 Rust 40 项通过。自动上报有授权提示、字段说明和关闭入口。应用内仍缺集中展示版本、开源许可、隐私说明和主动反馈的页面。</p>
 <p><strong>告警复核。</strong> 两次退出地图、一次切换到座位列表时均出现 Chromium 渲染进程报错。对应的三条 Android 系统退出记录的子原因均为 <code>ISOLATED NOT NEEDED</code>、状态 0，Launcher 主进程保持运行。当前证据不足以认定应用崩溃或资源泄漏，也不能排除其他机型的问题。</p>
 <p><strong>改法与验收。</strong> 将 #01–#05 的失败样本改成修复后的回归断言。地图与社区分别循环进入、返回、切账号和切后台，检查未释放回调、异常退出、内存持续增长及二次打开白屏。补齐应用说明，验证拒绝上报仍能正常使用。若出现主进程崩溃或稳定白屏，立即提升为 P0。</p>
-<p>核查位置为 <code>diagnostics/FeedbackUi.kt</code>、<code>SeatPlugin.kt</code>、<code>CommunityWebView.kt</code> 的 <code>onRelease</code> 以及 <a href="handoff.md">发布记录</a>。</p>
+<p>核查位置为 <code>diagnostics/FeedbackUi.kt</code>、<code>SeatPlugin.kt</code>、<code>CommunityWebView.kt</code> 的 <code>onRelease</code> 以及 <a href="../handoff-2026-12.md">发布记录</a>。</p>
 <h2 id="s4">4. P2 · 先用好已有数据</h2>
 <h3>06　节次时间轴、夏冬作息和单课配色</h3>
 <p><strong>部分具备。</strong> 周课表左侧显示节次号。普通主题按课名映射四组颜色，季节主题的普通课程共用渐变，玻璃主题走独立样式。未发现单课改色、完整上下课时间或夏冬作息切换。现有四季主题切换只影响外观。</p>
@@ -359,7 +359,7 @@ dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background
 <p>示例中两门数字成绩课共 4 学分。一门 2 学分的通过制课程增加已获学分，未进入均分和绩点计算。</p>
 </aside>
 <p><strong>计划。</strong> 先联动成绩页筛选，列出纳入统计的学分和缺失项，确认重修、非数字成绩和缺失绩点的处理。第二步再做本地试算，明确区分原始记录与假设值。沿用上表样例，切换学期后重新计算，清空试算应恢复原结果。研究生与评教按各自数据源单独验收。</p>
-<p>核查位置为 <code>rust/src/campus/catalog.rs</code> 的 <code>credits</code>、<code>evaluations</code>，Login Core 的 <code>academic.rs</code> 中 <code>Summary::calculate</code> 与 <code>summary</code>，以及 <a href="handoff.md">接口复测记录</a>。</p>
+<p>核查位置为 <code>rust/src/campus/catalog.rs</code> 的 <code>credits</code>、<code>evaluations</code>，Login Core 的 <code>academic.rs</code> 中 <code>Summary::calculate</code> 与 <code>summary</code>，以及 <a href="../handoff-2026-12.md">接口复测记录</a>。</p>
 <h3>19　思源学堂课程、课件和作业附件</h3>
 <p><strong>部分具备。</strong> 首页「思源学堂」仍直达作业。校园 → 学堂 → 我的课程已经能进入课程活动、课程作业和提交记录。活动详情可生成附件下载入口，支持保存到设备，当前上限 6 MiB。已有上传与提交作业的确认流程。项目验收记录中，下载课程附件和提交记录缺少可验证样本。</p>
 <p><strong>计划。</strong> 保留快速看作业的路径，让同学能从作业回到对应课程，再看公告、附件和 PDF。优先贯通已有入口，补内嵌预览和明确的超限处理。验收有附件、无附件、超限、权限失效和取消保存。预览与下载不得触发上传或提交。写操作另行授权验收。</p>
@@ -457,7 +457,7 @@ dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background
 <h3>23　脱敏身份、网络诊断与多账号</h3>
 <p><strong>部分具备。</strong> 个人页显示掩码账号，登录时可选身份和通道。校园 → 教务已有个人信息、学籍信息，后者在既有复测中出现认证跳转异常。应用有换网重选路和分阶段错误码，仍缺面向学生的诊断入口、免退出切换通道和多账号管理。</p>
 <p><strong>计划。</strong> 先让用户知道出错环节和下一步，区分设备网络、认证、校园服务与社区代理。只展示可靠结论，无法判断时说明未知。验证校园网切换、未完成门户认证、单站点失败和离线缓存。仅按需显示脱敏身份。切换账号或通道之前，先明确缓存隔离、凭据有效期及待确认操作的处理规则。</p>
-<p>核查位置为 <code>ProfileScreen.kt</code>、<code>data/LocalProfile.kt</code>、<code>rust/src/charon/directory.rs</code> 与 <a href="error-reporting.md">错误上报说明</a>。</p>
+<p>核查位置为 <code>ProfileScreen.kt</code>、<code>data/LocalProfile.kt</code>、<code>rust/src/charon/directory.rs</code> 与 <a href="../../reference/error-reporting.md">错误上报说明</a>。</p>
 <h3>22　社区缓存、频道未读与返回</h3>
 <p><strong>部分具备。</strong> WebView 确实设置了 <code>LOAD_NO_CACHE</code>。但部分阅读、写作和聊天资源已随包提供，Rust 还为符合条件的 OpenLife 版本化脚本与样式提供会话内缓存，上限为 12 项、合计 4 MiB。系统返回已有网页历史优先逻辑。未见聊天频道未读计数，门户「未读消息数」与社区无关。</p>
 <aside class="note"><small>如何判断缓存有效</small>
@@ -557,7 +557,7 @@ dialog button{position:sticky;top:8px;left:calc(100% - 70px);border:0;background
 </table></div>
 <p><strong>如何解读测试通过。</strong> 初次专项检查记录的是 Preview 29 的行为。例如，输入倒序考试后确认列表保留倒序，说明问题可复现。修复完成后应将期望改成最近一场优先，再做发布回归。</p>
 <p><strong>仍需核实。</strong> 特殊教学安排及第 11–16 节的时间仍待确认。公告缺少日期和跨域跳转的具体来源，以及原机型的文件选择器返回行为，仍需复测。学校服务复核只记录接口状态和脱敏结论，不保存账号、原始流水或真实课程内容。</p>
-<p>源码路径以 <a href="../android/app/src/main/java/cn/xjtu/launcher/">Android 主源码</a>、<a href="../rust/src/campus/">Rust 校园服务</a> 和 <a href="../ios/App/">iOS 应用</a> 为基准。Login Core 路径相对同级 Olympus 的 <code>xjtu-login-core/src/service/</code>。构建与版本信息见 <a href="../README.md">README</a>、<a href="handoff.md">移动端交接</a> 和 <a href="android-updates.md">Android 更新说明</a>。</p>
+<p>源码路径以 <a href="../../../android/app/src/main/java/cn/xjtu/launcher/">Android 主源码</a>、<a href="../../../rust/src/campus/">Rust 校园服务</a> 和 <a href="../../../ios/App/">iOS 应用</a> 为基准。Login Core 路径相对同级 Olympus 的 <code>xjtu-login-core/src/service/</code>。构建与版本信息见 <a href="../../../README.md">README</a>、<a href="../handoff-2026-12.md">移动端交接</a> 和 <a href="../../guides/android-updates.md">Android 更新说明</a>。</p>
 <p>本地复核材料位于 <code>~/Developer/Task_List/XJTU-Launcher-Mobile/preview-29-feedback/</code>。目录内的 <code>README.md</code> 按原编号索引 22 张模拟器截图、测试结果和计算样例。</p>
 <h2 id="s9">9. 首批修复进度与剩余验收</h2>
 <p><strong>12 月 28 日更新 · <a href="https://xjtu-launcher.cn/android/">Android Preview 31</a> 与 <a href="https://xjtu-launcher.cn/ios/">iOS Preview 5</a> 已发布。</strong> 这次继续修复首批反馈中跨午夜、离线重试和横屏操作的问题。下表按原编号列出复现条件和验证结果。</p>

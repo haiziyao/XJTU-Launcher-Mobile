@@ -1,6 +1,6 @@
 # 移动端错误提示与反馈
 
-第 36 版评审确定。新功能、跨端桥接和插件沿用同一套分类，已发布的错误码不可换义。安卓实现见 [diagnostics](../android/app/src/main/java/cn/xjtu/launcher/diagnostics/)，iOS 实现见 [SessionFeedback.swift](../ios/App/SessionFeedback.swift)。
+第 36 版评审确定。新功能、跨端桥接和插件沿用同一套分类，已发布的错误码不可换义。安卓实现见 [diagnostics](../../android/app/src/main/java/cn/xjtu/launcher/diagnostics/)，iOS 实现见 [SessionFeedback.swift](../../ios/App/SessionFeedback.swift)。
 
 ## 接入规则
 
@@ -34,11 +34,3 @@ Android Preview 30 与 iOS Preview 4 从「我的 → 关于与反馈 → 反馈
 | S01–S06 | 社区列表、站点、主页面、启动资源、渲染进程、访问凭证写入 |
 | U01–U03 | 检查更新、下载、安装器 |
 | D01–D04 | 本地保存、读取用户配置、头像、导出 |
-
-## Preview 22 排查记录
-
-- A03。模拟器 Auto 认证跳转收到 HTTP 401，手选 WebVPN 登录成功。安卓分别传递两种策略。Login Core 的 routing.rs 在传输失败时允许回退，auth/cas.rs 的认证跳转 HTTP 错误不走该分支。Core 在本机复测时直连超时后 WebVPN 胜出，登录及课表成功。安卓当时使用哪条线路、哪一步返回 401 仍未确认，不能据此断言密码错误或 Core 缺陷。后续由 Core 核对逐跳路由和成功线路记录时机。安卓保留所选线路，不因 401 自动重发密码。
-- L02。学校历史卡片的状态和“查看详情信息”都使用 h3。仅允许已结束状态后出现一个完全匹配的详情标题，额外状态继续拒绝。模拟器 WebVPN 读取记录和扫码确认通过。
-- L05。提交一次后只读核对我的预约，已核实的结果优先。原记录未变且学校给了业务提示时，桥返回 result=rejected 和受限的 reason 字段，安卓仅在当前弹窗显示。无明确提示、记录矛盾或回读失败时保留 L05。严禁自动重放提交。HTTP 200 不等于已预约，不能仅凭整页关键词判断违约或封禁。学校提示若附带联系信息，先去掉联系后缀，再对剩余原因执行隐私过滤，避免整条业务提示丢失。业务文案不得进入日志、埋点或反馈。
-- 本轮构建使用本地 Olympus 的 xjtu-login-core 补丁。重新构建前核对依赖来源，单独升级安卓代码无法修复旧的原生库。
-- 离线回归覆盖 FeedbackTest、FeedbackUiTest、CampusToolsTest、LibraryReviewTest 和 Rust 桥接测试。使用合成数据及内存发送器，接口契约可调用官网 validate_feedback 离线核对，禁止在生产反馈库制造测试记录。

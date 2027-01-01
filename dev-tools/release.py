@@ -82,11 +82,12 @@ def changes(old, new):
     return changed
 
 
-def branch(p, changed):
-    num = p[changed[0]]
-    prefix = 'dev-ios-' if changed == ['ios'] else 'dev-'
-    extra = f"-ios.{p['ios']}" if len(changed) == 2 else ''
-    return f"{prefix}{p['version']}-preview.{num}{extra}"
+def release_tag(p, changed):
+    # Keep the existing artifact tag format independent of development branches.
+    if changed == ['ios']:
+        return f"mobile-ios-{p['version']}-preview.{p['ios']}"
+    suffix = f"-ios.{p['ios']}" if 'ios' in changed else ''
+    return f"mobile-{p['version']}-preview.{p['android']}{suffix}"
 
 
 # Only these repository maintenance files can enter main without a new build.
@@ -119,8 +120,6 @@ def scope(base, tip='HEAD'):
 def check_route(base, head, same_repo):
     if base == 'main':
         require(same_repo and head == 'dev', 'Only the upstream dev branch can enter main')
-    else:
-        require(base == 'dev' or base.startswith('dev-'), 'Unknown integration target')
 
 
 def check_merge(pr, sha, parents, reviews=()):
@@ -184,15 +183,14 @@ def plan(base, head, same_repo, previous):
     old = INITIAL
     if revision == INITIAL_MAIN:
         require(all(p[k] == INITIAL[k] for k in PLATFORMS), 'Bootstrap only aligns Android 43 and iOS 10')
-        changed, expected = [], 'setup/mobile-release'
+        changed = []
     else:
         old = read_plan(git('show', revision + ':' + FILE))
         if old == p and scope(revision) != 'app':
             return {'publish': 'false'}
         changed = changes(old, p)
-        expected = branch(p, changed)
-    return {'publish': str(bool(changed)).lower(), 'branch': expected,
-            'tag': expected.replace('dev-', 'mobile-', 1) if changed else '',
+    return {'publish': str(bool(changed)).lower(),
+            'tag': release_tag(p, changed) if changed else '',
             'android': str(p['android']) if 'android' in changed else '',
             'ios': str(p['ios']) if 'ios' in changed else '',
             'previous_android': str(old['android']) if changed else '',
@@ -208,8 +206,15 @@ def start(args):
     check_project(old)
     p = read_plan(json.dumps(dict(old, notes=args.notes, **{k: getattr(args, k)
                        for k in PLATFORMS if getattr(args, k) is not None})))
-    name = branch(p, changes(old, p))
+    changed = changes(old, p)
+    version = f"{p['version']}-preview.{p[changed[0]]}"
+    name = getattr(args, 'branch', None) or f'dev-{version}'
+    readme = (ROOT / 'README.md').read_text()
+    current_version = re.search(r'^当前开发版本为 `([^`]+)`', readme, re.M)
+    require(current_version, 'Missing development version in README')
     git('switch', '-c', name)
+    readme = readme.replace(current_version[0], f'当前开发版本为 `{version}`', 1)
+    (ROOT / 'README.md').write_text(readme.replace(f'[{current_version[1]}] ', f'[{version}] '))
     (ROOT / FILE).write_text(json.dumps(p, indent=2, ensure_ascii=False) + '\n')
     sync(p)
     print(name, '已建立本地分支。请补充 README 的用户说明和自测记录。')
@@ -222,6 +227,7 @@ if __name__ == '__main__':
     for platform in PLATFORMS:
         new.add_argument('--' + platform, type=int)
     new.add_argument('--notes', required=True)
+    new.add_argument('--branch', help='Optional custom branch name')
     sub.add_parser('sync')
     sub.add_parser('check')
     sub.add_parser('merged')
@@ -239,7 +245,7 @@ if __name__ == '__main__':
             if args.action == 'merged':
                 result = plan('main', 'dev', True, authorize())
             else:
-                head = os.getenv('GITHUB_HEAD_REF') or git('branch', '--show-current')
+                head = os.getenv('GITHUB_HEAD_REF') or os.getenv('GITHUB_REF_NAME') or git('branch', '--show-current')
                 base = os.getenv('GITHUB_BASE_REF') or ('main' if head == 'dev' and not os.getenv('GITHUB_ACTIONS') else 'dev')
                 result = plan(base, head,
                               os.getenv('HEAD_REPO', REPO) == REPO, os.getenv('PR_BASE_SHA') or 'origin/main')

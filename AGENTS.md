@@ -4,13 +4,13 @@
 - 本仓库承载 Launcher 移动端。桌面端与 Olympus 是相邻的独立项目。不要把 Charon 的设计批准延伸到 Launcher Mobile。
 - 本项目按用户最新指定的方式评审界面。先打开现有移动端，核对数据、交互、主题和布局。直接在原有应用中增量实现，安装到测试设备，用软件实际运行截图和可操作版本评审。保留原有信息、操作和玻璃材质。不要生成独立 HTML 参考稿，也不要把旧稿移植回应用。
 - 课表以日常查看为主，保留网格、排布和手势。低频操作放在原有入口或长按后的临时状态中，避免新增常驻横栏或单节、双节模式切换。
-- 技术参考与项目决策放 docs/，个人学习笔记放仓库外。涉及 Charon 或 Login Core 时，若存在先读 ~/Developer/Task_List/xjtu-olympus/03-Login-Core-实现交接.md，再核对源码现状。
+- 文档按 docs/README.md 分类，操作指南放 docs/guides/，技术参考放 docs/reference/，历史验收和旧方案放 docs/archive/，个人学习笔记放仓库外。涉及 Charon 或 Login Core 时，若存在先读 ~/Developer/Task_List/xjtu-olympus/03-Login-Core-实现交接.md，再核对源码现状。
 - 默认使用合成数据和离线测试。不要提交凭据、签名文件、真实校园响应或用户信息。尽量复用工具链，避免重复下载和大体积缓存。
 - 个人 Git 身份只配置在本仓库。推送、发布、对外发言按用户授权范围执行。
 
 ## 协作与发布
 
-- 先读 [开发者工具](dev-tools/README.md)。长期分支为 `dev` 和 `main`，日常开发从 `dev` 拉版本分支，协作者可向版本分支提 PR，也可直接推 dev。发版前运行 `python3 dev-tools/release.py sync` 并提交 README 和版本文件。
-- 当前版本分支以根 README 为准。普通提交与 PR 标题按开发者手册第 4 节写成 `[开发版本] 类型(可选范围): 具体改动`，推送前检查全部新增提交。
+- 先读 [开发者工具](dev-tools/README.md)。长期分支为 `dev` 和 `main`，开发分支自由命名，最终合入 dev，有写权限可直推。构建平台由开发者选择。发版前运行 `python3 dev-tools/release.py sync` 并提交 README 和版本文件。
+- 提交版本以根 README 为准，与分支名无关。普通提交与 PR 标题按开发者手册第 4 节写成 `[开发版本] 类型(可选范围): 具体改动`，推送前检查全部新增提交。
 - 经明确授权，Owner 可快进直推纯文档或 release.py 列出的维护文件到 main，同步 dev，不涨包号。应用发版在集成复测后先取得负责人同意，再提同仓 `dev → main` PR。群内只分享脱敏摘要与 PR 链接。haiziyao 作为 Owner 可以直接合并。其他协作者必须取得 Owner 对当前 SHA 的批准，追加提交后重新确认。正式发版走合并后的受保护任务。未经明确授权不推送、合并、发消息或部署。
 - 项目资源与专用凭据密文归团队私库。私人备份和解密身份不进入团队工作区、移动端仓库或 CI。用合成数据测试，更新发版逻辑时运行 `python3 -m unittest discover -s dev-tools`。

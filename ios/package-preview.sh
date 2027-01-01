@@ -2,8 +2,14 @@
 # Build the device-only archive for testers who provide their own signing profile.
 set -euo pipefail
 cd "$(dirname "$0")"
-python3 prepare-map.py
-test -s build/seat-plugin/index.html || { echo "Preview packaging requires a local map package (LAUNCHER_MAP_APK)."; exit 1; }
+case "${1:-}" in
+    --public) mkdir -p build/seat-plugin build/room-plugin ;;
+    "")
+        python3 prepare-map.py
+        test -s build/seat-plugin/index.html || { echo "Preview packaging requires a local map package (LAUNCHER_MAP_APK)."; exit 1; }
+        ;;
+    *) echo 'Usage: package-preview.sh [--public]' >&2; exit 2 ;;
+esac
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 ./check.sh
 ./rust/build-release.sh
@@ -30,8 +36,18 @@ for filename in ("writer.html","writer.js"):
     if (Path("../android/app/src/main/assets/openlife") / filename).read_bytes() not in binary:
         raise SystemExit(f"Missing bundled editor file {filename}")
 PYTHON
-diff -qr build/seat-plugin "$app/seat-plugin"
 diff -qr ../android/app/src/main/assets/selection "$app/selection"
+if [[ "${1:-}" == --public ]]; then
+    # Exclude maps even if a previous local release build staged private assets.
+    stage=$(mktemp -d "$PWD/build/public.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    mkdir "$stage/Payload"
+    rsync -a --exclude=/seat-plugin --exclude=/room-plugin "$app/" "$stage/Payload/Launcher.app/"
+    (cd "$stage" && /usr/bin/zip -qry test.ipa Payload && unzip -tq test.ipa)
+    mv "$stage/test.ipa" build/Launcher-test-unsigned.ipa
+    exit 0
+fi
+diff -qr build/seat-plugin "$app/seat-plugin"
 test -s "$app/seat-plugin/vendor/three/three.min.js"
 stage=$(mktemp -d "$PWD/build/preview.XXXXXXXX")
 mkdir "$stage/Payload"

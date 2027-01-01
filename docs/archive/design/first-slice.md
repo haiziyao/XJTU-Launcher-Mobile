@@ -1,5 +1,7 @@
 # 从本周课表到社区入口
 
+> 历史记录，保留当时的版本和操作方式。当前流程见[文档索引](../../README.md)。
+
 第一项已通过本机离线测试。本机 Kotlin 已通过 JNI 读取合成课表，Android 真机及真实社区访问尚未验证。
 
 ## 1. 离线得到正确的本周课表
@@ -17,7 +19,7 @@
 
 ### 当前实现与验证
 
-[Timetable](../rust/src/timetable.rs) 接受已有账号上下文创建的 Services。按校区当地日期定位周一至周日。refresh 调用 Login Core 0.3.0 的 `classes_with_terms`，保留学校返回的学期边界。空周仍然有效，仅将 `Input("所选日期无课表学期")` 映射为 NoSemester。
+[Timetable](../../../rust/src/timetable.rs) 接受已有账号上下文创建的 Services。按校区当地日期定位周一至周日。refresh 调用 Login Core 0.3.0 的 `classes_with_terms`，保留学校返回的学期边界。空周仍然有效，仅将 `Input("所选日期无课表学期")` 映射为 NoSemester。
 
 每次账号或本研身份切换，应用应先 close 旧句柄，再创建新句柄。close 阻止旧结果提交，不能替代服务端注销或主动中止网络。不同周可并发，同周只接受最后启动的请求。原生端更新页面前仍要核对当前句柄和所选周。
 
@@ -31,7 +33,7 @@ cargo test --offline --locked
 cargo clippy --offline --locked --all-targets -- -D warnings
 ~~~
 
-Android ARM64 交叉编译配置见 [Android 本地预览](android-preview.md)。
+Android ARM64 交叉编译配置见 [Android 本地预览](../../guides/android-build.md)。
 
 ## 2. 验证原生端调用
 

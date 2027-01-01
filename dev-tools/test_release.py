@@ -15,20 +15,21 @@ class Rules(unittest.TestCase):
         self.new = dict(self.old, android=44, ios=11, notes='新版')
 
     def test_routes(self):
-        for platforms, expected in [(['android'], 'dev-0.1.0-preview.44'),
-                                    (['ios'], 'dev-ios-0.1.0-preview.11'),
-                                    (['android', 'ios'], 'dev-0.1.0-preview.44-ios.11')]:
-            p = dict(self.old, notes='新版', **{k: self.new[k] for k in platforms})
-            self.assertEqual(platforms, r.changes(self.old, p))
-            self.assertEqual(expected, r.branch(p, platforms))
-            r.check_route('dev', expected, False)
+        for name in ('change-login', 'ios/fix', 'dev-随便起名', 'calendar'):
+            r.check_route('dev', name, False)
+            r.check_route(name, 'feature/foo', True)
         r.check_route('main', 'dev', True)
-        r.check_route('dev-0.2.1', 'feature/foo', True)
-        r.check_route('dev', 'dev-0.2.1', True)
-        for base, head, same_repo in [('main', 'dev', False), ('main', 'dev-0.1.0-preview.44', True),
-                                      ('unknown', 'feature/foo', True)]:
+        for head, same_repo in [('dev', False), ('topic', True)]:
             with self.assertRaises(ValueError):
-                r.check_route(base, head, same_repo)
+                r.check_route('main', head, same_repo)
+
+    def test_release_tags(self):
+        for changed, tag in [(['android'], 'mobile-0.1.0-preview.44'),
+                             (['ios'], 'mobile-ios-0.1.0-preview.11'),
+                             (['android', 'ios'], 'mobile-0.1.0-preview.44-ios.11')]:
+            p = dict(self.old, notes='新版', **{k: self.new[k] for k in changed})
+            self.assertEqual(changed, r.changes(self.old, p))
+            self.assertEqual(tag, r.release_tag(p, changed))
 
     def test_version_and_notes(self):
         for bad in [self.old, dict(self.new, notes='旧版'), dict(self.new, android=42)]:
@@ -107,6 +108,7 @@ class Rules(unittest.TestCase):
             project.write_text('CURRENT_PROJECT_VERSION = 10; MARKETING_VERSION = 0.1.0;\n' * 2)
             (root / r.FILE).write_text(json.dumps(self.old))
             (root / 'README.md').write_text(
+                '当前开发版本为 `0.1.0-preview.43`。\n[0.1.0-preview.43] docs: 示例\n'
                 '[下载 Preview 43 测试包](/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk)\n'
                 '[下载 Preview 10 未签名 IPA](/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa)\n\n### Android Preview 43 和 iOS Preview 10\n\n旧版\n')
             with patch.object(r, 'ROOT', root), patch.object(r, 'PROJECT', project):
@@ -116,9 +118,11 @@ class Rules(unittest.TestCase):
                       '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline')
                 for b in ('main', 'dev'):
                     r.git('update-ref', 'refs/remotes/origin/' + b, 'HEAD')
-                r.start(type('Options', (), self.new))
+                r.start(type('Options', (), dict(self.new, branch='calendar')))
                 name = r.git('branch', '--show-current')
-                self.assertEqual('dev-0.1.0-preview.44-ios.11', name)
+                self.assertEqual('calendar', name)
+                self.assertIn('当前开发版本为 `0.1.0-preview.44`', (root / 'README.md').read_text())
+                self.assertIn('[0.1.0-preview.44] docs:', (root / 'README.md').read_text())
                 self.assertEqual('false', r.plan('dev', name, True, 'origin/main')['publish'])
                 self.assertEqual('true', r.plan('main', 'dev', True, 'origin/main')['publish'])
                 doc = root / 'README.md'

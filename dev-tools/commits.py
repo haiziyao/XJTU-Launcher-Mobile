@@ -13,10 +13,10 @@ def git(*args):
 
 
 def iteration():
-    match = re.search(r'^当前开发分支为 `dev-((?:ios-)?\d+\.\d+\.\d+(?:-preview\.\d+)?(?:-ios\.\d+)?)`',
+    match = re.search(r'^当前开发版本为 `(\d+\.\d+\.\d+(?:-preview\.\d+)?)`',
                       (ROOT / 'README.md').read_text(), re.M)
     if not match:
-        raise SystemExit('请在 README.md 标明当前开发分支，格式见开发者手册')
+        raise SystemExit('请在 README.md 标明当前开发版本')
     return match[1]
 
 

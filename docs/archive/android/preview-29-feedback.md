@@ -1,5 +1,7 @@
 # XJTU Launcher 25 条反馈核查与改进计划
 
+> 历史记录，保留当时的版本和操作方式。当前流程见[文档索引](../../README.md)。
+
 2026 年 12 月 27 日 · 原反馈基于 Android Preview 23，本次对照 **Android Preview 29** 发布包、修复前的工作区和 Login Core 0.3.0。编号沿用《XJTU Launcher 手机版问题及拓展》，按建议处理顺序排列。
 
 > [!INFO] 首批 9 项进度 · 2026 年 12 月 28 日更新
@@ -139,7 +141,7 @@
 
 **改法与验收。** 将 #01–#05 的失败样本改成修复后的回归断言。地图与社区分别循环进入、返回、切账号和切后台，检查未释放回调、异常退出、内存持续增长及二次打开白屏。补齐应用说明，验证拒绝上报仍能正常使用。若出现主进程崩溃或稳定白屏，立即提升为 P0。
 
-核查位置为 `diagnostics/FeedbackUi.kt`、`SeatPlugin.kt`、`CommunityWebView.kt` 的 `onRelease` 以及 [发布记录](handoff.md)。
+核查位置为 `diagnostics/FeedbackUi.kt`、`SeatPlugin.kt`、`CommunityWebView.kt` 的 `onRelease` 以及 [发布记录](../handoff-2026-12.md)。
 
 ## 4. P2 · 先用好已有数据
 
@@ -178,7 +180,7 @@
 
 **计划。** 先联动成绩页筛选，列出纳入统计的学分和缺失项，确认重修、非数字成绩和缺失绩点的处理。第二步再做本地试算，明确区分原始记录与假设值。沿用上表样例，切换学期后重新计算，清空试算应恢复原结果。研究生与评教按各自数据源单独验收。
 
-核查位置为 `rust/src/campus/catalog.rs` 的 `credits`、`evaluations`，Login Core 的 `academic.rs` 中 `Summary::calculate` 与 `summary`，以及 [接口复测记录](handoff.md)。
+核查位置为 `rust/src/campus/catalog.rs` 的 `credits`、`evaluations`，Login Core 的 `academic.rs` 中 `Summary::calculate` 与 `summary`，以及 [接口复测记录](../handoff-2026-12.md)。
 
 ### 19　思源学堂课程、课件和作业附件
 
@@ -267,7 +269,7 @@
 
 **计划。** 先让用户知道出错环节和下一步，区分设备网络、认证、校园服务与社区代理。只展示可靠结论，无法判断时说明未知。验证校园网切换、未完成门户认证、单站点失败和离线缓存。仅按需显示脱敏身份。切换账号或通道之前，先明确缓存隔离、凭据有效期及待确认操作的处理规则。
 
-核查位置为 `ProfileScreen.kt`、`data/LocalProfile.kt`、`rust/src/charon/directory.rs` 与 [错误上报说明](error-reporting.md)。
+核查位置为 `ProfileScreen.kt`、`data/LocalProfile.kt`、`rust/src/charon/directory.rs` 与 [错误上报说明](../../reference/error-reporting.md)。
 
 ### 22　社区缓存、频道未读与返回
 
@@ -347,7 +349,7 @@ flowchart TD
 
 **仍需核实。** 特殊教学安排及第 11–16 节的时间仍待确认。公告缺少日期和跨域跳转的具体来源，以及原机型的文件选择器返回行为，仍需复测。学校服务复核只记录接口状态和脱敏结论，不保存账号、原始流水或真实课程内容。
 
-源码路径以 [Android 主源码](../android/app/src/main/java/cn/xjtu/launcher/)、[Rust 校园服务](../rust/src/campus/) 和 [iOS 应用](../ios/App/) 为基准。Login Core 路径相对同级 Olympus 的 `xjtu-login-core/src/service/`。构建与版本信息见 [README](../README.md)、[移动端交接](handoff.md) 和 [Android 更新说明](android-updates.md)。
+源码路径以 [Android 主源码](../../../android/app/src/main/java/cn/xjtu/launcher/)、[Rust 校园服务](../../../rust/src/campus/) 和 [iOS 应用](../../../ios/App/) 为基准。Login Core 路径相对同级 Olympus 的 `xjtu-login-core/src/service/`。构建与版本信息见 [README](../../../README.md)、[移动端交接](../handoff-2026-12.md) 和 [Android 更新说明](../../guides/android-updates.md)。
 
 本地复核材料位于 `~/Developer/Task_List/XJTU-Launcher-Mobile/preview-29-feedback/`。目录内的 `README.md` 按原编号索引 22 张模拟器截图、测试结果和计算样例。
 
