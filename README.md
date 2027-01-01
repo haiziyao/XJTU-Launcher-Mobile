@@ -14,14 +14,14 @@
 
 ## 下载与使用
 
-- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 43 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.43-arm64.apk) · [更新与安装说明](docs/guides/android-updates.md)
-- **iPhone 和 iPad** 支持 iOS / iPadOS 16 及以上。[下载 Preview 10 未签名 IPA](https://xjtu-launcher.cn/download/ios-preview/Launcher-0.1.0-preview.10-unsigned.ipa) · [应用源](https://xjtu-launcher.cn/mobile/ios/source.json) · [自签安装说明](https://xjtu-launcher.cn/ios/)。需自行签名后安装。
+- **Android** 支持 Android 8 及以上的 ARM64 设备。[下载 Preview 44 测试包](https://xjtu-launcher.cn/download/android-preview/Launcher-0.1.0-preview.44-arm64.apk) · [更新与安装说明](docs/guides/android-updates.md)
+- **iPhone 和 iPad** 支持 iOS / iPadOS 16 及以上。[下载 Preview 11 未签名 IPA](https://xjtu-launcher.cn/download/ios-preview/Launcher-0.1.0-preview.11-unsigned.ipa) · [应用源](https://xjtu-launcher.cn/mobile/ios/source.json) · [自签安装说明](https://xjtu-launcher.cn/ios/)。需自行签名后安装。
 
 Android 登录成功后会在设备上加密保存登录信息和最近六周课表。重启时先恢复课表，再重新认证。登录会话仅保留在进程内。
 
-### Android Preview 43 和 iOS Preview 10
+### Android Preview 44 和 iOS Preview 11
 
-「我的课程」可按开课状态筛选，点进课程查看作业和资料，无需输入课程号。选课可按分类浏览，教材可从课表选课名查询。优化小屏布局和加载失败后的重试操作。
+Android 和 iOS 同步更新校园登录、校园服务和 OpenLife 的底层组件，统一两端的依赖版本。本次为维护更新，现有功能和使用方式不变。
 
 ### Android 使用教程与教室地图
 

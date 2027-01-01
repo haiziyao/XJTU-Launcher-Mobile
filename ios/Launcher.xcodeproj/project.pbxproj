@@ -129,7 +129,7 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
     TARGETED_DEVICE_FAMILY = "1,2";
     ARCHS = arm64;
-    CURRENT_PROJECT_VERSION = 10;
+    CURRENT_PROJECT_VERSION = 11;
     MARKETING_VERSION = 0.1.0;
     RUST_TARGET = "aarch64-apple-ios";
     "RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
@@ -153,7 +153,7 @@
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
     TARGETED_DEVICE_FAMILY = "1,2";
     ARCHS = arm64;
-    CURRENT_PROJECT_VERSION = 10;
+    CURRENT_PROJECT_VERSION = 11;
     MARKETING_VERSION = 0.1.0;
     RUST_TARGET = "aarch64-apple-ios";
     "RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
