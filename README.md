@@ -72,15 +72,24 @@ git -C ../xjtu-olympus apply "$PWD/rust/charon-transport/openlife-catalog.patch"
 
 ## 项目资料
 
-| 想了解什么 | 从哪里开始 |
+### 开发与测试
+
+| 要做什么 | 阅读入口 |
 | --- | --- |
-| 应用图标 | [iOS 原图（1024 × 1024）](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png) · [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) / [背景](android/app/src/main/res/drawable/launcher_paper.xml)） |
-| 历史反馈与排期（Preview 29） | [25 条反馈逐项核查](docs/preview-29-feedback-plan.md) · [阅读版](docs/preview-29-feedback-plan.html) |
-| 新会话接手、已定事项与下一步 | [开发交接](docs/handoff.md) |
-| 原生客户端、Rust 核心与校园服务如何协作 | [架构与接口边界](docs/architecture.md) |
-| 评审稿与真实功能对应情况 | [56 个页面与状态核对](docs/mobile-coverage.md) |
-| 现有源码在哪里、有哪些不能直接复用的地方 | [源码导读](docs/source-map.md) |
-| 首版手机测试与覆盖升级 | [Android 更新要求与验收](docs/android-updates.md) |
-| 第一个可验证的开发任务 | [从本周课表到社区入口](docs/first-slice.md) |
+| 加入当前版本、提交代码、发版 | [开发者手册](dev-tools/README.md) · [PR 模板](.github/pull_request_template.md) · [版本清单](dev-tools/release.json) |
+| 接手开发、定位代码 | [开发交接](docs/handoff.md) · [源码导读](docs/source-map.md) · [架构与接口边界](docs/architecture.md) |
+| 验证 Android | [环境与测试](docs/android-preview.md) · [覆盖升级验收](docs/android-updates.md) |
+| 验证 iPhone 和 iPad | [模拟器与自签安装](docs/ios-preview.md) · [双端体验对照](docs/ios-android-parity.md) |
+| 接入校园服务 | [错误提示与授权上报](docs/error-reporting.md) · [选课数据范围](docs/course-selection.md) |
+| 核对页面和交互 | [页面与数据接入](docs/mobile-coverage.md) · [视觉与动效](docs/mobile-design-review.md) · [查找课程的操作路径](docs/mobile-service-review.md) |
+| 查找应用图标 | [iOS 原图](ios/Assets.xcassets/AppIcon.appiconset/Launcher.png) · [Android 自适应图标](android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml)（[前景](android/app/src/main/res/drawable/launcher_mark.xml) · [背景](android/app/src/main/res/drawable/launcher_paper.xml)） |
+
+### 历史方案与验收记录
+
+以下资料保留当时的方案和测试结果。当前开发分支见[参与开发](#参与开发)，发布版本见[下载与使用](#下载与使用)。
+
+- 早期方案包括[从本周课表到社区入口](docs/first-slice.md)和[跨平台架构调研](docs/dzhz-architecture.md)。
+- Android 验收记录包括 [Preview 14](docs/preview-14.md)、[15](docs/preview-15.md)、[16](docs/preview-16.md) 和 [19](docs/preview-19.md)。
+- [Preview 29 的 25 条反馈与改进计划](docs/preview-29-feedback-plan.md)另有[离线阅读版](docs/preview-29-feedback-plan.html)。
 
 关联仓库包括 [XJTU Launcher 桌面端](https://github.com/haiziyao/XJTU-Launcher) 和 [Olympus](https://github.com/haiziyao/xjtu-olympus)。首次阅读无需安装 Android Studio、Xcode 或下载编译工具链。

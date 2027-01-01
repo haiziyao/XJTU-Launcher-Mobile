@@ -16,7 +16,7 @@
 - 还没验证的场景与风险
 - 上一可用版本及失败处置
 
-## 发版 PR
+## 发版 PR（纯文档和仓库维护可跳过）
 
 - [ ] 已在 dev 完成集成复测，负责人同意提发版 PR
 - [ ] 已更新 dev-tools/release.json，运行 `python3 dev-tools/release.py sync` 并提交 README，核对下载链接、更新说明和平台范围

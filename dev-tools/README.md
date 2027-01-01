@@ -5,7 +5,7 @@
 [版本清单](release.json) · [PR 模板](../.github/pull_request_template.md) · [持续集成](../.github/workflows/mobile-ci.yml) · [发版任务](../.github/workflows/mobile-release.yml) · [交接记录](../docs/handoff.md)
 
 > [!IMPORTANT] 首次接入
-> 已交付的基线是 Android 43 和 iOS 10。首次对齐走第 6 节，不创建新版、不上传安装包。规则文件存在于仓库不代表 GitHub 已执行这些规则。正式使用前逐项核验。
+> 仓库已完成 Android 43 和 iOS 10 的首次对齐。新成员先按第 2 节准备环境，再按第 1 节加入当期分支。第 6 节供负责人重建发布环境时查阅。
 
 ## 1. 分支、权限和版本
 
