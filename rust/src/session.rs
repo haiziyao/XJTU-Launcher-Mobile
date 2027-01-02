@@ -399,7 +399,7 @@ pub(crate) async fn campus(v: &Value) -> Result {
     let id = number(v, "session")?;
     let enrollment_start =
         (kind == "enrollment" && params.is_object()).then(std::time::Instant::now);
-    let (services, client, desk, actions, selection, ctx, stop) = {
+    let (services, client, desk, actions, selection, ctx, stop, policy) = {
         let mut state = STATE.lock().unwrap();
         let session = authenticated(&mut state, id)?;
         (
@@ -410,10 +410,20 @@ pub(crate) async fn campus(v: &Value) -> Result {
             session.selection.clone(),
             session.ctx.clone(),
             session.stop.subscribe(),
+            session.policy,
         )
     };
     run(id, stop, false, async move {
-        if let Some(started) = enrollment_start {
+        if kind == "sportsH5" {
+            let grant = ctx
+                .site_login(policy, xjtu_login_core::SsoSite::Sports)
+                .await
+                .map_err(|error| {
+                    Error::from_classes(xjtu_login_core::service::Error::Request(error))
+                })?;
+            services.invalidate_site_token(xjtu_login_core::SsoSite::Sports);
+            Ok(json!({"status":"ok","url": grant.callback.as_str()}))
+        } else if let Some(started) = enrollment_start {
             // Observe the typed error before tools::response erases its source.
             enrollment::measured(started, &params, catalog::read(&services, &kind, &params)).await
         } else if kind == "enrollmentPreview" {

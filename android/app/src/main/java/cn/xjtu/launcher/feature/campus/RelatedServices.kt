@@ -42,7 +42,7 @@ private fun ServiceGroup.nextQueries(current: String): List<String> = when (kind
         "runningScore", "runningRecords" -> listOf("runningRecords", "runningScore", "runningRules")
         else -> listOf("runningTerms", "runningRules")
     }
-    "sportsStudent" -> listOf("sportsGrades", "sportsStudent")
+    "sportsStudent" -> emptyList()
     "sportsEvents" -> listOf("sportsEvents", "myEvents")
     "tasks" -> listOf("tasks", "agenda", "taskCounts")
     "messages" -> listOf("messages", "history", "unread")

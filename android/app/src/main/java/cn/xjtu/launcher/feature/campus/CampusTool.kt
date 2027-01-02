@@ -21,11 +21,13 @@ import cn.xjtu.launcher.data.*
 import cn.xjtu.launcher.design.components.*
 import cn.xjtu.launcher.design.*
 import cn.xjtu.launcher.guides.guideTarget
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun CampusTool(
     service: Service, ink: Color, tools: CampusTools, backLabel: String,
     openWeek: (() -> Unit)? = null, openCampusAction: ((String) -> Unit)? = null,
+    initialWalletCategory: SpendingCategory? = null,
     back: () -> Unit
 ) {
     var reload by remember { mutableIntStateOf(0) }
@@ -73,9 +75,9 @@ internal fun CampusTool(
             Service.Rooms -> RoomLookup(tools, reload)
             Service.Notices -> {
                 val channel = FilterBar(noticeChannels, modifier = Modifier.guideTarget("life.notice.1"))
-                ToolResults(tools, ToolQuery("notices", mapOf("channel" to channel)), reload, "校园公告")
+                ToolResults(tools, ToolQuery("notices", mapOf("channel" to channel, "page" to "1")), reload, "校园公告")
             }
-            Service.Wallet -> Wallet(tools, reload, ink)
+            Service.Wallet -> Wallet(tools, reload, ink, initialCategory = initialWalletCategory)
             else -> error("Unknown tool")
         }
     }
@@ -180,6 +182,66 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
     ToolLoad(tools, query, reload) { page ->
         LaunchedEffect(query, page) { if (page.error == null) loaded?.invoke(page) }
         var detail by remember { mutableStateOf<ToolRow?>(null) }
+        var keyword by remember(query, reload) { mutableStateOf("") }
+        val scope = rememberCoroutineScope()
+        var extraRows by remember(query, reload) { mutableStateOf(emptyList<ToolRow>()) }
+        var nextNoticePage by remember(query, reload) { mutableStateOf<Int?>(null) }
+        var loadingMore by remember(query, reload) { mutableStateOf(false) }
+        var moreError by remember(query, reload) { mutableStateOf<String?>(null) }
+        LaunchedEffect(query, page, reload) {
+            if (query.kind == "notices" && page.error == null) {
+                extraRows = emptyList()
+                nextNoticePage = page.nextPage
+                moreError = null
+            }
+        }
+        fun loadEarlierNotices() {
+            val target = nextNoticePage ?: return
+            if (loadingMore) return
+            loadingMore = true
+            moreError = null
+            scope.launch {
+                val more = runCatching {
+                    tools.load(query.copy(filters = query.filters + ("page" to target.toString())), true)
+                }.getOrNull()
+                if (more == null || more.error != null) {
+                    moreError = "更早的通知暂时没有加载成功，请稍后重试。"
+                } else {
+                    extraRows = extraRows + more.rows
+                    nextNoticePage = more.nextPage
+                }
+                loadingMore = false
+            }
+        }
+        val allRows = if (query.kind == "notices") page.rows + extraRows else page.rows
+        val rows = remember(allRows, keyword, query.kind) {
+            val q = keyword.trim()
+            if (query.kind != "notices" || q.isEmpty()) allRows
+            else allRows.filter { it.title.contains(q, ignoreCase = true) || it.detail.contains(q, ignoreCase = true) }
+        }
+        if (query.kind == "notices") {
+            TextField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                modifier = Modifier.fillMaxWidth().skinPanel(print = false),
+                singleLine = true,
+                placeholder = { Text("按标题或分类筛选通知…", fontSize = 14.sp, color = profileMuted) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = profileMuted) },
+                trailingIcon = {
+                    if (keyword.isNotEmpty()) {
+                        LauncherIconButton({ keyword = "" }) {
+                            Icon(Icons.Rounded.Close, "清空筛选", tint = profileMuted)
+                        }
+                    }
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                )
+            )
+        }
         LauncherCard {
             LazyColumn(Modifier.fillMaxWidth()) {
                 if (page.summary.isNotBlank() && query.kind != "rooms") item {
@@ -197,10 +259,10 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
                     Text(if (query.kind == "rooms") "$title · ${page.summary}" else title,
                         Modifier.padding(16.dp, 10.dp), fontWeight = FontWeight.Bold)
                 }
-                if (page.rows.isEmpty() && page.error == null) item {
+                if (rows.isEmpty() && page.error == null) item {
                     Text(if (query.kind == "rooms") "该条件下暂无空闲教室" else "暂无$title", Modifier.padding(16.dp), color = profileMuted)
                 }
-                itemsIndexed(page.rows) { index, row ->
+                itemsIndexed(rows) { index, row ->
                     val unreadable = query.kind == "notices" && noticeQuery(query.filters["channel"], row.url) == null
                     val action = when {
                         unreadable -> Modifier
@@ -223,6 +285,21 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
                 }
                 if (query.kind == "rooms") item {
                     Text(page.note, Modifier.padding(14.dp), color = profileMuted, fontSize = 12.sp)
+                }
+                if (query.kind == "notices" && (nextNoticePage != null || moreError != null)) item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        moreError?.let { Text(it, color = profileMuted, fontSize = 13.sp) }
+                        LauncherOutlinedButton(
+                            onClick = ::loadEarlierNotices,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loadingMore
+                        ) {
+                            Text(if (loadingMore) "正在加载更早通知…" else "加载更早通知")
+                        }
+                    }
                 }
             }
         }

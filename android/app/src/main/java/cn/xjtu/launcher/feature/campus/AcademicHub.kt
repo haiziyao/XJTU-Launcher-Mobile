@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cn.xjtu.launcher.data.CampusData
 import cn.xjtu.launcher.data.Record
+import cn.xjtu.launcher.data.SimulatedCourse
+import cn.xjtu.launcher.data.calculateGradeStats
+import cn.xjtu.launcher.data.gradeRecordKey
 import cn.xjtu.launcher.data.messageFor
 import cn.xjtu.launcher.data.record
 import cn.xjtu.launcher.data.syncLabel
@@ -554,19 +557,94 @@ private fun AcademicChoice(label: String, note: String? = null, choose: () -> Un
 
 @Composable
 private fun GradeList(rows: List<Record>, detail: (Record) -> Unit) {
+    var simulating by rememberSaveable { mutableStateOf(false) }
+    var excludedKeys by remember(rows) { mutableStateOf(emptySet<String>()) }
+    var simulatedCourses by remember { mutableStateOf(emptyList<SimulatedCourse>()) }
+    var showAddSimDialog by remember { mutableStateOf(false) }
+
+    val baselineStats = remember(rows) { calculateGradeStats(rows) }
+    val activeStats = remember(rows, simulating, excludedKeys, simulatedCourses) {
+        if (simulating) calculateGradeStats(rows, excludedKeys, simulatedCourses) else baselineStats
+    }
+    val showSummary = baselineStats.gpa != null || baselineStats.earnedCredits > 0.0 || simulating
+
     LazyColumn(Modifier.fillMaxSize()) {
-        itemsIndexed(rows) { index, row ->
-            Row(Modifier.fillMaxWidth().skinPanel(groupedShape(index, rows.size), print = false)
-                .clickable { detail(row) }.padding(Spacing.page), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.related)) {
-                Column(Modifier.weight(1f)) {
-                    Text(row.title, color = profileInk, fontWeight = FontWeight.SemiBold)
-                    if (row.subtitle.isNotBlank()) Text(row.subtitle, color = profileMuted, fontSize = 13.sp)
-                }
-                Text(row.value.orEmpty(), color = LocalLook.current.accent, fontWeight = FontWeight.Bold)
-                Icon(Icons.Rounded.ChevronRight, null, tint = profileMuted, modifier = Modifier.size(18.dp))
+        if (showSummary) {
+            item(key = "gpa-simulator-summary") {
+                GradesSummaryCard(
+                    baseline = baselineStats,
+                    active = activeStats,
+                    simulating = simulating,
+                    excludedCount = excludedKeys.size,
+                    simulatedCourses = simulatedCourses,
+                    onToggleSimulate = {
+                        simulating = !simulating
+                        if (!simulating) {
+                            excludedKeys = emptySet()
+                            simulatedCourses = emptyList()
+                        }
+                    },
+                    onAddSimulated = { showAddSimDialog = true },
+                    onRemoveSimulated = { id -> simulatedCourses = simulatedCourses.filterNot { it.id == id } },
+                    onResetSimulation = {
+                        excludedKeys = emptySet()
+                        simulatedCourses = emptyList()
+                    }
+                )
+                Spacer(Modifier.height(Spacing.related))
             }
         }
+        itemsIndexed(rows) { index, row ->
+            val key = gradeRecordKey(row, index)
+            val included = !simulating || key !in excludedKeys
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .skinPanel(groupedShape(index, rows.size), print = false)
+                    .clickable {
+                        if (simulating) {
+                            excludedKeys = if (included) excludedKeys + key else excludedKeys - key
+                        } else {
+                            detail(row)
+                        }
+                    }
+                    .padding(Spacing.page),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.related)
+            ) {
+                if (simulating) {
+                    PlanCheckbox(checked = included, accent = LocalLook.current.accent)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        row.title,
+                        color = if (included) profileInk else profileMuted,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (row.subtitle.isNotBlank()) {
+                        Text(row.subtitle, color = profileMuted, fontSize = 13.sp)
+                    }
+                }
+                Text(
+                    row.value.orEmpty(),
+                    color = if (included) LocalLook.current.accent else profileMuted,
+                    fontWeight = FontWeight.Bold
+                )
+                if (!simulating) {
+                    Icon(Icons.Rounded.ChevronRight, null, tint = profileMuted, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+    if (showAddSimDialog) {
+        AddSimulatedCourseDialog(
+            defaultIndex = simulatedCourses.size + 1,
+            onAdd = { course ->
+                simulatedCourses = simulatedCourses + course
+                showAddSimDialog = false
+            },
+            onDismiss = { showAddSimDialog = false }
+        )
     }
 }
 

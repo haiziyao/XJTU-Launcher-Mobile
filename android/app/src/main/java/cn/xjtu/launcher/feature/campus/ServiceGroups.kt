@@ -64,8 +64,8 @@ internal val serviceGroups: List<ServiceGroup> = listOf(
         listOf("messages", "unread", "history", "openMessage")
     ),
     ServiceGroup(
-        "办事大厅", "服务搜索与分类",
-        listOf("myServices", "categories", "reservations")
+        "办事大厅", "服务分类与预约记录",
+        listOf("categories", "myServices", "reservations")
     ),
     ServiceGroup(
         "请假与销假", "条件与请假申请",

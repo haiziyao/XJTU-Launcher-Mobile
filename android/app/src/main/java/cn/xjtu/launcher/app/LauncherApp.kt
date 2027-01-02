@@ -234,7 +234,14 @@ internal fun ComponentActivity.LauncherApp(school: SchoolModel) {
                                         }
                                         page == COMMUNITY -> key(session) { Community(requireNotNull(community), school.accountKey) }
                                         page == CAMPUS -> key(session) {
-                                            Campus(wallpaper, requireNotNull(data), shortcut, { navigate(HOME) }, campus) { navigate(SCHEDULE) }
+                                            Campus(
+                                                wallpaper = wallpaper,
+                                                data = requireNotNull(data),
+                                                shortcut = shortcut,
+                                                closeShortcut = { navigate(HOME) },
+                                                navigation = campus,
+                                                termStart = school.termStart(today)
+                                            ) { navigate(SCHEDULE) }
                                         }
                                         page == HOME -> key(homeVisit) {
                                             Today(day, school::select, courses, wallpaper, today = today, initialAgenda = homeVisit.agenda,

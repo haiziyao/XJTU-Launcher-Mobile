@@ -83,11 +83,17 @@ private val officeLabels = mapOf(
 )
 
 private fun officeCard(card: JSONObject, kind: String): JSONObject {
-    val text = card.optString("text").lines().joinToString("\n") { line ->
+    val text = card.optString("text").lines().mapNotNull { line ->
         val key = line.substringBefore("  ")
+        val value = line.substringAfter("  ", "").trim()
+        if (kind in setOf("categories", "myServices") && (key == "编号" || key == "id") &&
+            (value.length >= 16 || value.all { it.isLetterOrDigit() && it.code < 128 })
+        ) {
+            return@mapNotNull null
+        }
         val label = if ((key == "count" || key == "数量") && kind == "unread") "未读消息" else officeLabels[key]
         if (label == null || "  " !in line) line else label + line.removePrefix(key)
-    }
+    }.joinToString("\n")
     return JSONObject().put("title", card.optString("title")).put("text", text)
         .put("links", card.getJSONArray("links"))
 }

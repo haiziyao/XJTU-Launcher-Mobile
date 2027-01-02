@@ -43,6 +43,7 @@ import cn.xjtu.launcher.guides.guideTarget
 import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 internal class Operation(val spec: JSONObject) {
     val kind = spec.getString("kind")
@@ -137,8 +138,9 @@ private fun Destination.caption() = initial.optString("_context").ifBlank {
 
 internal suspend fun loadOperations(): List<Operation> = withContext(Dispatchers.IO) {
     try {
+        val hidden = setOf("notices", "electricityItems", "electricityQuery", "electricityPortals", "sportsMyCourses")
         val rows = JSONObject(LiveBridge.request("""{"op":"campus","kind":"catalog"}""")).getJSONArray("data")
-        rows.objects().map(::Operation).filterNot { it.kind == "notices" }
+        rows.objects().map(::Operation).filterNot { it.kind in hidden }
     } catch (_: LinkageError) {
         emptyList()
     } catch (_: org.json.JSONException) {
@@ -287,7 +289,10 @@ internal fun OperationResultCard(card: JSONObject, open: (String, JSONObject) ->
 }
 
 @Composable
-internal fun OperationPage(target: Destination, data: CampusData, ink: Color, back: () -> Unit, open: (String, JSONObject) -> Unit) {
+internal fun OperationPage(
+    target: Destination, data: CampusData, ink: Color, back: () -> Unit, open: (String, JSONObject) -> Unit
+) {
+    val termStart = LocalCampusTermStart.current
     val item = target.item
     if (target.needsCourseBrowser()) return LearningBrowser(target, data, ink, back, open)
     if (item.kind in reportKinds && !item.write) return AcademicOperationPage(target, data, ink, back, open)
@@ -311,7 +316,7 @@ internal fun OperationPage(target: Destination, data: CampusData, ink: Color, ba
         return
     }
     if (!item.write) when (item.kind) {
-        "attendance", "punches" -> return AttendanceHub(target, data, ink, back, open)
+        "attendance", "punches" -> return AttendanceHub(target, data, ink, back, termStart, open)
         "transactions" -> return WalletHistoryPage(data, ink, back, open)
         "teachers", "departments", "drive", "driveUsage", "textbooks" -> return ResourceHub(target, data, ink, back, open)
         "busLines" -> return BusLinesPage(target, data, ink, back, open)
@@ -635,7 +640,9 @@ internal fun OperationPage(target: Destination, data: CampusData, ink: Color, ba
                 }, Modifier.fillMaxWidth()) { Text("保存到设备") }
             }
             items(cards.orEmpty()) { card ->
-                OperationResultCard(card) { next, fields ->
+                if (enrollment && card.optString("text").isNotBlank()) {
+                    EnrollmentProfileCard(card)
+                } else OperationResultCard(card) { next, fields ->
                     val params = JSONObject(fields.toString())
                     if (item.kind == "uploadLeave" && next == "applyLeave") {
                         params.put("type", if (target.initial.optString("_leaveType") == "sick") "sick" else "personal")
@@ -669,6 +676,92 @@ internal fun OperationPage(target: Destination, data: CampusData, ink: Color, ba
                             }
                             scope.launch { runCatching { data.operation("campusAction", JSONObject().put("action","discard").put("token",id)) } }
                         }, Modifier.fillMaxWidth()) { Text("放弃此次操作") }
+                    }
+                }
+            }
+        }
+    }
+}
+internal val LocalCampusTermStart = staticCompositionLocalOf<LocalDate?> { null }
+
+@Composable
+private fun EnrollmentProfileCard(card: JSONObject) {
+    val look = LocalLook.current
+    val fields = remember(card) {
+        card.optString("text").lines().mapNotNull { line ->
+            val parts = line.split("  ", limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                parts[0].trim() to parts[1].trim()
+            } else null
+        }
+    }
+    if (fields.isEmpty()) {
+        OperationResultCard(card) { _, _ -> }
+        return
+    }
+    val map = remember(fields) { fields.toMap() }
+    val headline = listOfNotNull(map["学院"], map["校区"]).joinToString(" · ")
+        .ifBlank { card.optString("title").ifBlank { "西安交通大学学籍档案" } }
+    val gradeBadge = map["年级"]?.let { if (it.endsWith("级")) it else "${it}级" }
+    val subLine = listOfNotNull(map["院系"], map["班级"]).joinToString(" · ")
+    val orderedKeys = listOf("年级", "校区", "学院", "院系", "专业", "班级")
+    val orderedFields = remember(fields) {
+        val primary = orderedKeys.mapNotNull { k -> fields.firstOrNull { it.first == k } }
+        val extra = fields.filter { it.first !in orderedKeys }
+        primary + extra
+    }
+
+    LauncherCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .skinPanel(strong = true)
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(look.accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Badge, null, tint = look.accent, modifier = Modifier.size(26.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(headline, color = profileInk, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        if (gradeBadge != null) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(look.accent.copy(alpha = 0.15f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(gradeBadge, color = look.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (subLine.isNotBlank()) {
+                        Text(subLine, color = profileMuted, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                orderedFields.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) HorizontalDivider(color = profileMuted.copy(alpha = 0.10f))
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, Modifier.width(64.dp), color = profileMuted, fontSize = 13.sp)
+                        Text(value, Modifier.weight(1f), color = profileInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

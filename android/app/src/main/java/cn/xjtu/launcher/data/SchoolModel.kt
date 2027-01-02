@@ -77,13 +77,14 @@ internal class SchoolModel(
                 delay(350)
                 if (tab == CAMPUS && campusData === data) {
                     launch { data.tools.load(ToolQuery("roomOptions"), false, interactive = false) }
+                    launch { data.tools.load(ToolQuery("wallet"), false, interactive = false) }
                     data.tools.load(ToolQuery("notices", mapOf("channel" to "dean")), false, interactive = false)
                 }
             }
         }
         val services = when (tab) {
             HOME -> listOf("exams", "homework")
-            CAMPUS -> listOf("grades")
+            CAMPUS -> listOf("grades", "homework", "exams")
             else -> return
         }
         viewModelScope.launch {

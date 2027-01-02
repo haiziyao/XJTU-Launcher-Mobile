@@ -96,7 +96,7 @@ internal data class EnrollmentDiagnostics(
     val stage: String, val code: String?, val httpStatus: Int?,
     val cacheHit: Boolean, val forced: Boolean, val queueMs: Long, val clientMs: Long,
     val bridgeQueueMs: Long?, val coreMs: Long?, val challengeMs: Long?,
-    val presentationMs: Long?, val totalMs: Long?
+    val presentationMs: Long?, val totalMs: Long?, val reason: String? = null
 )
 
 private val enrollmentStages = setOf("entry", "route", "authentication", "siteAuthorization", "read",
@@ -152,7 +152,8 @@ private fun enrollmentSample(
         cacheHit = cacheHit, forced = force, queueMs = (acquired - started).coerceAtLeast(0),
         clientMs = (finished - started).coerceAtLeast(0),
         bridgeQueueMs = millis("bridgeQueueMs"), coreMs = millis("coreMs"), challengeMs = millis("challengeMs"),
-        presentationMs = millis("presentationMs"), totalMs = millis("totalMs")
+        presentationMs = millis("presentationMs"), totalMs = millis("totalMs"),
+        reason = sample?.optString("reason")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
     )
 }
 

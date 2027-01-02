@@ -46,6 +46,12 @@ internal fun EnrollmentDiagnosis(sample: EnrollmentDiagnostics, expanded: Boolea
     }
     val status = sample.httpStatus?.takeIf { sample.code == "Http" && it in 100..599 }
     Text(if (status == null) stage else "$stage · HTTP $status", fontSize = 14.sp)
+    sample.code?.takeIf { it.isNotBlank() && it != "Unknown" }?.let { code ->
+        Text("错误分类：$code", fontSize = 12.sp, color = profileMuted)
+    }
+    sample.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+        Text("失败原因：$reason", fontSize = 12.sp, color = profileMuted)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.caption)) {
         @Composable fun Time(label: String, ms: Long?) {
             if (ms == null || ms < 0) return
