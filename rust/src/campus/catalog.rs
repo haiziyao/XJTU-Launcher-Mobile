@@ -894,6 +894,105 @@ routes!(personal, read, is_personal, s: &Services, p,
     };
     "driveUsage", "学堂", "网盘已用空间", "" => Ok(json!({"bytes":s.extension().drive().used_storage().await?}));
     "balance", "生活", "校园卡余额", "" => Ok(json!({"cents":s.finance().balance().await?}));
+    "electricityPortals", "生活", "宿舍电费入口", "" => {
+        let disc = s.campus().electricity_portals_with_debug().await?;
+        let portals = disc
+            .portals
+            .into_iter()
+            .map(|p| json!({
+                "name": p.name,
+                "category": p.category,
+                "directUrl": p.direct_url,
+                "webvpnUrl": p.webvpn_url,
+                "intranet": p.intranet,
+                "host": p.host,
+            }))
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "portals": portals,
+            "debug": disc.debug,
+        }))
+    };
+    "electricityItems", "生活", "电费项目", "" => {
+        let raw = s.finance().electricity_items().await?;
+        let arr = raw.as_array().cloned().unwrap_or_default();
+        let items: Vec<Value> = arr.into_iter().filter_map(|row| {
+            let id = match &row["feeitemid"] {
+                Value::Number(n) => n.to_string(),
+                Value::String(st) => st.trim().to_owned(),
+                _ => return None,
+            };
+            if id.is_empty() { return None; }
+            let name = row["name"].as_str().or_else(|| row["feeitemname"].as_str()).unwrap_or("").trim().to_owned();
+            if name.is_empty() { return None; }
+            let flag = row["flag"].as_str().unwrap_or("").to_owned();
+            let type_name = row["feetypeBean"]["name"].as_str().unwrap_or("").to_owned();
+            Some(json!({"id": id, "name": name, "flag": flag, "typeName": type_name}))
+        }).collect();
+        Ok(Value::Array(items))
+    };
+    "electricityQuery", "生活", "宿舍电费查询", "feeitemid type level params?" => {
+        let feeitemid = string(p, "feeitemid")?;
+        if feeitemid.len() > 20 || !feeitemid.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(Error::Input("feeitemid"));
+        }
+        let qtype = string(p, "type")?;
+        if qtype != "select" && qtype != "IEC" {
+            return Err(Error::Input("type"));
+        }
+        let level = p["level"]
+            .as_u64()
+            .or_else(|| p["level"].as_str().and_then(|s| s.trim().parse().ok()))
+            .filter(|&n| n <= 6)
+            .ok_or(Error::Input("level"))?;
+        let mut form = vec![
+            ("feeitemid".to_owned(), feeitemid.to_owned()),
+            ("type".to_owned(), qtype.to_owned()),
+            ("level".to_owned(), level.to_string()),
+        ];
+        if let Some(obj) = p.get("params").and_then(Value::as_object) {
+            if obj.len() > 8 {
+                return Err(Error::Input("params"));
+            }
+            for (k, v) in obj {
+                if k.is_empty() || k.len() > 32 || !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
+                    return Err(Error::Input("params"));
+                }
+                let val_str = match v {
+                    Value::String(st) => st.trim().to_owned(),
+                    Value::Number(n) => n.to_string(),
+                    _ => continue,
+                };
+                if val_str.len() > 128 || val_str.chars().any(char::is_control) {
+                    return Err(Error::Input("params"));
+                }
+                if !val_str.is_empty() {
+                    form.push((k.clone(), val_str));
+                }
+            }
+        }
+        let mut map = s.finance().electricity_query(&form).await?;
+        fn strip_elec_secrets(v: &mut Value) {
+            match v {
+                Value::Object(m) => {
+                    m.retain(|k, _| !matches!(k.to_ascii_lowercase().as_str(), "token" | "access_token" | "authorization" | "sign" | "ticket" | "cookie"));
+                    for val in m.values_mut() { strip_elec_secrets(val); }
+                }
+                Value::Array(a) => a.iter_mut().for_each(strip_elec_secrets),
+                _ => {}
+            }
+        }
+        strip_elec_secrets(&mut map);
+        Ok(json!({
+            "total": map.get("total").cloned().unwrap_or(Value::Array(vec![])),
+            "data": map.get("data").cloned().unwrap_or(Value::Null),
+            "showData": map.get("showData").cloned().unwrap_or(Value::Null),
+            "tipinfo": map.get("tipinfo").cloned().unwrap_or(Value::Null),
+            "notPay": map.get("notPay").cloned().unwrap_or(Value::Bool(false)),
+            "minMoney": map.get("minMoney").cloned().unwrap_or(Value::Null),
+            "paidData": map.get("paidData").cloned().unwrap_or(Value::Null),
+        }))
+    };
     "transactions", "生活", "历史消费流水", "from to" => {
         let rows = s.finance().transactions(range(p)?).await?;
         Ok(Value::Array(rows.iter().map(|r| json!({
@@ -1006,6 +1105,56 @@ routes!(personal, read, is_personal, s: &Services, p,
         Ok(json!({"count":a.count,"records":display(json!(a.records))?}))
     };
     "sportsStudent", "体育", "体育课信息", "" => display(s.sports().courses().student().await?);
+    "sportsMyCourses", "体育", "我的体育课", "" => {
+        match s.sports().courses().my_courses().await {
+            Ok(raw) => {
+                let root = raw.get("data").unwrap_or(&raw);
+                let mut rows = Vec::new();
+                let push_course = |rows: &mut Vec<Value>, obj: &Value| {
+                    let Some(m) = obj.as_object() else { return; };
+                    let get = |keys: &[&str]| -> String {
+                        keys.iter().find_map(|k| match m.get(*k) {
+                            Some(Value::String(st)) => { let t = st.trim(); (!t.is_empty()).then(|| t.to_owned()) }
+                            Some(Value::Number(n)) => Some(n.to_string()),
+                            _ => None,
+                        }).unwrap_or_default()
+                    };
+                    let id = get(&["course_id", "courseId", "id"]);
+                    let name = get(&["course_name", "courseName", "name", "title"]);
+                    if id.is_empty() && name.is_empty() { return; }
+                    rows.push(json!({
+                        "course_id": id,
+                        "name": name,
+                        "teacher": get(&["teacher_name", "teacherName", "teacher", "teachers"]),
+                        "term": get(&["term_name", "termName", "term"]),
+                        "time": get(&["course_time", "class_time", "time", "schooltime"]),
+                        "place": get(&["place", "address", "location", "venue", "gym_name"]),
+                        "status": get(&["course_status", "status"]),
+                        "credit": get(&["credit", "credits"]),
+                        "week": get(&["week", "weeks"]),
+                    }));
+                };
+                if let Some(arr) = root.as_array() {
+                    arr.iter().for_each(|item| push_course(&mut rows, item));
+                } else if let Some(obj) = root.as_object() {
+                    for key in ["list", "course_list", "courses"] {
+                        if let Some(arr) = obj.get(key).and_then(Value::as_array) {
+                            arr.iter().for_each(|item| push_course(&mut rows, item));
+                        }
+                    }
+                    if let Some(detail) = obj.get("course_detail") {
+                        push_course(&mut rows, detail);
+                    }
+                    if rows.is_empty() {
+                        push_course(&mut rows, root);
+                    }
+                }
+                Ok(Value::Array(rows))
+            }
+            Err(Error::Business { .. }) => Ok(Value::Array(vec![])),
+            Err(e) => Err(e),
+        }
+    };
     "sportsGrades", "体育", "体育课成绩", "" => Ok(json!(s.sports().courses().grades().await?));
     "sportsWork", "体育", "体育课作业", "course" => {
         Ok(json!(

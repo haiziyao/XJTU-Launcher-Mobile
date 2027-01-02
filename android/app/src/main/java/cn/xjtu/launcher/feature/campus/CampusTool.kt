@@ -182,6 +182,7 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
     ToolLoad(tools, query, reload) { page ->
         LaunchedEffect(query, page) { if (page.error == null) loaded?.invoke(page) }
         var detail by remember { mutableStateOf<ToolRow?>(null) }
+        var keyword by remember(query, reload) { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         var extraRows by remember(query, reload) { mutableStateOf(emptyList<ToolRow>()) }
         var nextNoticePage by remember(query, reload) { mutableStateOf<Int?>(null) }
@@ -212,7 +213,35 @@ internal fun ToolResults(tools: CampusTools, query: ToolQuery, reload: Int, titl
                 loadingMore = false
             }
         }
-        val rows = if (query.kind == "notices") page.rows + extraRows else page.rows
+        val allRows = if (query.kind == "notices") page.rows + extraRows else page.rows
+        val rows = remember(allRows, keyword, query.kind) {
+            val q = keyword.trim()
+            if (query.kind != "notices" || q.isEmpty()) allRows
+            else allRows.filter { it.title.contains(q, ignoreCase = true) || it.detail.contains(q, ignoreCase = true) }
+        }
+        if (query.kind == "notices") {
+            TextField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                modifier = Modifier.fillMaxWidth().skinPanel(print = false),
+                singleLine = true,
+                placeholder = { Text("按标题或分类筛选通知…", fontSize = 14.sp, color = profileMuted) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = profileMuted) },
+                trailingIcon = {
+                    if (keyword.isNotEmpty()) {
+                        LauncherIconButton({ keyword = "" }) {
+                            Icon(Icons.Rounded.Close, "清空筛选", tint = profileMuted)
+                        }
+                    }
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
+                )
+            )
+        }
         LauncherCard {
             LazyColumn(Modifier.fillMaxWidth()) {
                 if (page.summary.isNotBlank() && query.kind != "rooms") item {

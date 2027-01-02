@@ -465,6 +465,7 @@ private fun WalletRows(
             item {
                 val message = when {
                     data == null || loading -> "正在查询流水…"
+                    data.ledgerReady && initialCategory != null -> "当前时段暂无「${initialCategory.label}」流水，可切换「上月」或「自选」查看历史记录"
                     data.ledgerReady -> "所选日期暂无流水"
                     else -> "暂未获取该时段的流水"
                 }

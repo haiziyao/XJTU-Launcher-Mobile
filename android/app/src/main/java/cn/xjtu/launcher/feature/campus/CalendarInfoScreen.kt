@@ -64,6 +64,18 @@ private fun xjtuPeriodRange(period: Int, summer: Boolean): Pair<LocalTime, Local
     }
 }
 
+private fun xjtuHolidayLabel(date: LocalDate): String? = when {
+    date == LocalDate.of(2026, 9, 25) -> "中秋"
+    date.year == 2026 && date.monthValue == 10 && date.dayOfMonth in 1..7 -> if (date.dayOfMonth == 1) "国庆" else "假"
+    date.monthValue == 1 && date.dayOfMonth == 1 -> "元旦"
+    date == LocalDate.of(2027, 2, 6) -> "春节"
+    date.monthValue == 4 && date.dayOfMonth == 5 -> "清明"
+    date.monthValue == 4 && date.dayOfMonth == 8 -> "校庆"
+    date.monthValue == 5 && date.dayOfMonth == 1 -> "五一"
+    date == LocalDate.of(2027, 6, 9) -> "端午"
+    else -> null
+}
+
 private enum class CalendarZone { NONE, TEACHING, EXAM, BREAK, SUMMER, VACATION }
 
 private fun calendarZone(date: LocalDate, fallStart: LocalDate?, springStart: LocalDate?): CalendarZone {
@@ -174,8 +186,9 @@ internal fun CalendarInfoScreen(
         fallStart?.year ?: if (today.monthValue >= 9) today.year else today.year - 1
     }
     val status = remember(today, fallStart, springStart) { semesterStatus(today, fallStart, springStart) }
-    val warm = if (look.dark) Color(0xFFFFC15E) else Color(0xFFB56A00)
-    val cool = if (look.dark) Color(0xFF7CC4FF) else Color(0xFF2867B2)
+    val warm = if (look.dark) Color(0xFFFFC15E) else Color(0xFFD97706)
+    val cool = if (look.dark) Color(0xFF47E0B8) else Color(0xFF0D9488)
+    val holidayRed = if (look.dark) Color(0xFFFF8F8F) else Color(0xFFD93B3B)
 
     Column(
         Modifier
@@ -209,7 +222,7 @@ internal fun CalendarInfoScreen(
                         Text(status, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = look.accent)
                     }
                     Text(
-                        "顶部数字 1–16 为教学周，考 = 考试周，寒 = 寒假，小 = 小学期，暑 = 暑假。",
+                        "左侧数字 1–16 为教学周，考 = 考试周，寒 = 寒假，小 = 小学期，暑 = 暑假；红色标注为法定节假日与校庆日。",
                         color = profileMuted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -225,7 +238,8 @@ internal fun CalendarInfoScreen(
                 CalendarLegendDot(look.accent, "今天")
                 CalendarLegendDot(warm, "考试周")
                 CalendarLegendDot(cool, "小学期")
-                CalendarLegendDot(profileMuted.copy(alpha = 0.55f), "假期")
+                CalendarLegendDot(holidayRed, "节假日/校庆")
+                CalendarLegendDot(profileMuted.copy(alpha = 0.55f), "寒暑假")
             }
 
             AcademicYearCalendar(
@@ -249,11 +263,12 @@ internal fun CalendarInfoScreen(
                         CalendarKeyDate("第一学期考试周", fallStart.plusWeeks(16), fallStart.plusWeeks(18).minusDays(1), warm)
                         CalendarKeyDate("寒假", fallStart.plusWeeks(18), springStart.minusDays(1), profileMuted)
                         CalendarKeyDate("第二学期开课", springStart, look.accent)
+                        CalendarKeyDate("交大校庆日", LocalDate.of(academicYear + 1, 4, 8), holidayRed)
                         CalendarKeyDate("第二学期考试周", springStart.plusWeeks(16), springStart.plusWeeks(18).minusDays(1), warm)
                         CalendarKeyDate("小学期", springStart.plusWeeks(18), springStart.plusWeeks(22).minusDays(1), cool)
                         CalendarKeyDate("暑假", springStart.plusWeeks(22), null, profileMuted)
                         Text(
-                            "节点按教学周推导；法定节假日、调休与大型活动以教务处官方校历为准。",
+                            "教学周与假期按本学年校历基准推导；法定调休与大型活动以教务处官方通知为准。",
                             color = profileMuted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp
@@ -392,8 +407,9 @@ private fun MonthCalendarCard(
     modifier: Modifier = Modifier
 ) {
     val look = LocalLook.current
-    val warm = if (look.dark) Color(0xFFFFC15E) else Color(0xFFB56A00)
-    val cool = if (look.dark) Color(0xFF7CC4FF) else Color(0xFF2867B2)
+    val warm = if (look.dark) Color(0xFFFFC15E) else Color(0xFFD97706)
+    val cool = if (look.dark) Color(0xFF47E0B8) else Color(0xFF0D9488)
+    val holidayRed = if (look.dark) Color(0xFFFF8F8F) else Color(0xFFD93B3B)
     val first = remember(month) { month.atDay(1) }
     val gridStart = remember(first) { first.minusDays(((first.dayOfWeek.value + 6) % 7).toLong()) }
 
@@ -421,6 +437,11 @@ private fun MonthCalendarCard(
         }
         repeat(6) { week ->
             val monday = gridStart.plusWeeks(week.toLong())
+            val hasAnyInMonth = (0L..6L).any { d ->
+                val dt = monday.plusDays(d)
+                dt.year == month.year && dt.monthValue == month.monthValue
+            }
+            if (!hasAnyInMonth) return@repeat
             Row(
                 Modifier.fillMaxWidth().height(20.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -442,9 +463,12 @@ private fun MonthCalendarCard(
                     val date = monday.plusDays(day.toLong())
                     val inMonth = date.year == month.year && date.monthValue == month.monthValue
                     val isToday = inMonth && date == today
-                    val zone = calendarZone(date, fallStart, springStart)
+                    val holiday = if (inMonth) xjtuHolidayLabel(date) else null
+                    val zone = if (inMonth) calendarZone(date, fallStart, springStart) else CalendarZone.NONE
                     val background = when {
+                        !inMonth -> Color.Transparent
                         isToday -> look.accent
+                        holiday != null -> holidayRed.copy(alpha = 0.16f)
                         zone == CalendarZone.EXAM -> warm.copy(alpha = 0.20f)
                         zone == CalendarZone.SUMMER -> cool.copy(alpha = 0.16f)
                         zone == CalendarZone.BREAK || zone == CalendarZone.VACATION -> profileMuted.copy(alpha = 0.13f)
@@ -458,11 +482,12 @@ private fun MonthCalendarCard(
                             "${date.dayOfMonth}",
                             color = when {
                                 isToday -> look.onAccent
-                                !inMonth -> profileMuted.copy(alpha = 0.35f)
+                                !inMonth -> profileMuted.copy(alpha = 0.30f)
+                                holiday != null -> holidayRed
                                 date.dayOfWeek.value >= 6 -> profileMuted
                                 else -> profileInk
                             },
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isToday || holiday != null) FontWeight.Bold else FontWeight.Normal,
                             fontSize = 9.sp,
                             maxLines = 1
                         )

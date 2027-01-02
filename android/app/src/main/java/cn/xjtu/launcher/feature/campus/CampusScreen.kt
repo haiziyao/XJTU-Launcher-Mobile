@@ -12,13 +12,16 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
@@ -151,11 +154,15 @@ internal class CampusNavigation(
     val service: MutableState<Service?>,
     val searching: MutableState<Boolean>,
     val calendarOpen: MutableState<Boolean> = mutableStateOf(false),
-    val runningOpen: MutableState<Boolean> = mutableStateOf(false)
+    val runningOpen: MutableState<Boolean> = mutableStateOf(false),
+    val electricityOpen: MutableState<Boolean> = mutableStateOf(false),
+    val sportsCourseOpen: MutableState<Boolean> = mutableStateOf(false),
+    val fitnessOpen: MutableState<Boolean> = mutableStateOf(false)
 ) {
     val history = mutableStateListOf<Destination>()
     val secondary get() = service.value != null || searching.value || history.isNotEmpty() ||
-        calendarOpen.value || runningOpen.value
+        calendarOpen.value || runningOpen.value || electricityOpen.value ||
+        sportsCourseOpen.value || fitnessOpen.value
     val mapService get() = service.value?.takeIf { it == Service.Library || it == Service.Rooms || it == Service.Selection }
 }
 
@@ -170,7 +177,12 @@ internal fun rememberCampusNavigation(owner: Any?, shortcut: String? = null): Ca
     val searching = rememberSaveable(owner, shortcut) { mutableStateOf(shortcut == "搜索") }
     val calendarOpen = rememberSaveable(owner) { mutableStateOf(false) }
     val runningOpen = rememberSaveable(owner) { mutableStateOf(false) }
-    return remember(owner, shortcut) { CampusNavigation(service, searching, calendarOpen, runningOpen) }
+    val electricityOpen = rememberSaveable(owner) { mutableStateOf(false) }
+    val sportsCourseOpen = rememberSaveable(owner) { mutableStateOf(false) }
+    val fitnessOpen = rememberSaveable(owner) { mutableStateOf(false) }
+    return remember(owner, shortcut) {
+        CampusNavigation(service, searching, calendarOpen, runningOpen, electricityOpen, sportsCourseOpen, fitnessOpen)
+    }
 }
 
 @Composable
@@ -189,12 +201,14 @@ internal fun Campus(
     var searching by navigation.searching
     var showCalendarPage by navigation.calendarOpen
     var showRunningPage by navigation.runningOpen
+    var showElectricityPage by navigation.electricityOpen
+    var showSportsCoursePage by navigation.sportsCourseOpen
+    var showFitnessPage by navigation.fitnessOpen
     var initialWalletCategory by remember { mutableStateOf<SpendingCategory?>(null) }
     var selectedTab by rememberSaveable { mutableStateOf(CampusTab.OVERVIEW) }
     var showPlanSheet by rememberSaveable { mutableStateOf(false) }
     var showCardQuickSheet by remember { mutableStateOf(false) }
     var cardWebAction by remember { mutableStateOf<CardJumpAction?>(null) }
-    var showElectricitySheet by remember { mutableStateOf(false) }
 
     val planPrefs = remember(context) {
         runCatching { context.getSharedPreferences("study_plans", Context.MODE_PRIVATE) }.getOrNull()
@@ -224,20 +238,54 @@ internal fun Campus(
         catalogFailed = menu.isEmpty()
     }
     val saved = rememberSaveableStateHolder()
+    var runningInitialTab by rememberSaveable { mutableStateOf(RunningSubTab.RECORDS) }
     val runningHubKinds = setOf("runningTerms", "runningRules", "runningScore", "runningRecords")
+    val sportsCourseKinds = setOf("sportsGrades", "sportsStudent")
+    val fitnessHubKinds = setOf("fitnessYears", "fitnessReport")
     fun openOperation(op: Operation, initial: JSONObject = JSONObject()) {
         closeSearchInput()
-        if (op.kind in runningHubKinds) {
-            showRunningPage = true
-        } else {
-            history.add(Destination(op, initial))
+        when (op.kind) {
+            in runningHubKinds -> {
+                history.clear()
+                runningInitialTab = if (op.kind == "runningRules") RunningSubTab.RULES else RunningSubTab.RECORDS
+                showRunningPage = true
+            }
+            in sportsCourseKinds -> {
+                history.clear()
+                showFitnessPage = false
+                showSportsCoursePage = true
+            }
+            in fitnessHubKinds -> {
+                history.clear()
+                showSportsCoursePage = false
+                showFitnessPage = true
+            }
+            else -> history.add(Destination(op, initial))
         }
     }
     fun openAction(kind: String, initial: JSONObject = JSONObject()): Boolean {
-        if (kind in runningHubKinds) {
-            closeSearchInput()
-            showRunningPage = true
-            return true
+        when (kind) {
+            in runningHubKinds -> {
+                closeSearchInput()
+                history.clear()
+                runningInitialTab = if (kind == "runningRules") RunningSubTab.RULES else RunningSubTab.RECORDS
+                showRunningPage = true
+                return true
+            }
+            in sportsCourseKinds -> {
+                closeSearchInput()
+                history.clear()
+                showFitnessPage = false
+                showSportsCoursePage = true
+                return true
+            }
+            in fitnessHubKinds -> {
+                closeSearchInput()
+                history.clear()
+                showSportsCoursePage = false
+                showFitnessPage = true
+                return true
+            }
         }
         val op = menu.firstOrNull { it.kind == kind && kind != "identity" } ?: return false
         openOperation(op, initial)
@@ -269,13 +317,25 @@ internal fun Campus(
         initialWalletCategory = null
         showCalendarPage = false
         showRunningPage = false
+        showElectricityPage = false
+        showSportsCoursePage = false
+        showFitnessPage = false
         if (shortcut != null && !searching) closeShortcut() else service = null
     }
-    BackHandler(service != null || searching || showCalendarPage || showRunningPage) {
-        if (shortcut != null && (service == null || !searching) && !showCalendarPage && !showRunningPage) {
+    BackHandler(
+        service != null || searching || showCalendarPage || showRunningPage ||
+            showElectricityPage || showSportsCoursePage || showFitnessPage
+    ) {
+        if (shortcut != null && (service == null || !searching) &&
+            !showCalendarPage && !showRunningPage && !showElectricityPage &&
+            !showSportsCoursePage && !showFitnessPage
+        ) {
             return@BackHandler closeShortcut()
         }
         when {
+            showSportsCoursePage -> showSportsCoursePage = false
+            showFitnessPage -> showFitnessPage = false
+            showElectricityPage -> showElectricityPage = false
             showCalendarPage -> showCalendarPage = false
             showRunningPage -> showRunningPage = false
             service != null -> {
@@ -301,6 +361,52 @@ internal fun Campus(
         else -> "返回校园"
     }
 
+    if (showSportsCoursePage) {
+        SportsCourseScreen(
+            data = data,
+            ink = ink,
+            backLabel = if (showRunningPage) "返回校园跑" else backLabel,
+            onOpenRunning = {
+                showSportsCoursePage = false
+                showRunningPage = true
+            },
+            onOpenFitness = {
+                showSportsCoursePage = false
+                showFitnessPage = true
+            },
+            back = { showSportsCoursePage = false }
+        )
+        return
+    }
+
+    if (showFitnessPage) {
+        FitnessHubScreen(
+            data = data,
+            ink = ink,
+            backLabel = if (showRunningPage) "返回校园跑" else backLabel,
+            onOpenAction = { kind ->
+                showFitnessPage = false
+                openAction(kind)
+            },
+            back = { showFitnessPage = false }
+        )
+        return
+    }
+
+    if (showElectricityPage) {
+        DormElectricityScreen(
+            data = data,
+            ink = ink,
+            backLabel = backLabel,
+            onOpenLedger = {
+                showElectricityPage = false
+                open(Service.Wallet, walletCategory = SpendingCategory.UTILITY_NET)
+            },
+            back = { showElectricityPage = false }
+        )
+        return
+    }
+
     if (showCalendarPage) {
         CalendarInfoScreen(ink = ink, today = today, termStart = termStart, backLabel = backLabel) {
             showCalendarPage = false
@@ -313,9 +419,10 @@ internal fun Campus(
             data = data,
             ink = ink,
             backLabel = backLabel,
+            initialTab = runningInitialTab,
             openExemption = { openAction("runningExemption") },
-            openSportsGrades = { openAction("sportsGrades") },
-            openFitness = { openAction("fitnessReport") },
+            openSportsGrades = { showSportsCoursePage = true },
+            openFitness = { showFitnessPage = true },
             back = { showRunningPage = false }
         )
         return
@@ -342,7 +449,7 @@ internal fun Campus(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .then(if (split) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                    .then(if (searching) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(horizontal = if (split) 12.dp else 16.dp, vertical = if (split) 6.dp else 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (split) 8.dp else 14.dp)
             ) {
@@ -381,6 +488,7 @@ internal fun Campus(
                         onOpenService = { open(it) },
                         onOpenPlan = { closeSearchInput(); showPlanSheet = true },
                         onOpenCalendar = { closeSearchInput(); showCalendarPage = true },
+                        onOpenElectricity = { closeSearchInput(); showElectricityPage = true },
                         onOpenOperation = { item, initial -> openOperation(item, initial) }
                     )
                 } else {
@@ -433,7 +541,7 @@ internal fun Campus(
                                 catalogFailed = catalogFailed,
                                 onRetryCatalog = { catalogRetry++ },
                                 onOpenService = { svc, cat -> open(svc, cat) },
-                                onOpenElectricity = { showElectricitySheet = true },
+                                onOpenElectricity = { showElectricityPage = true },
                                 onOpenRunning = { showRunningPage = true },
                                 onOpenOperation = { op -> openOperation(op) },
                                 onOpenAction = { kind -> openAction(kind) }
@@ -441,94 +549,105 @@ internal fun Campus(
                         }
                     }
 
+                    val pagerState = rememberPagerState(initialPage = selectedTab.ordinal) { CampusTab.entries.size }
+                    val pagerScope = rememberCoroutineScope()
+                    LaunchedEffect(pagerState.currentPage) {
+                        val next = CampusTab.entries.getOrNull(pagerState.currentPage)
+                        if (next != null && next != selectedTab) selectedTab = next
+                    }
+                    LaunchedEffect(selectedTab) {
+                        if (pagerState.currentPage != selectedTab.ordinal && !pagerState.isScrollInProgress) {
+                            pagerState.animateScrollToPage(selectedTab.ordinal)
+                        }
+                    }
+
                     @Composable
-                    fun AnimatedTabBody(modifier: Modifier = Modifier, scrollable: Boolean = false) {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            modifier = modifier.clipToBounds().pointerInput(Unit) {
-                                var distance = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { distance = 0f },
-                                    onDragCancel = { distance = 0f },
-                                    onDragEnd = {
-                                        if (kotlin.math.abs(distance) > 56.dp.toPx()) {
-                                            val direction = if (distance < 0f) 1 else -1
-                                            val next = CampusTab.entries.getOrNull(selectedTab.ordinal + direction)
-                                            if (next != null) selectedTab = next
-                                        }
-                                    }
-                                ) { _, dx -> distance += dx }
-                            },
-                            transitionSpec = {
-                                val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                                (slideInHorizontally(tween(230)) { direction * it } + fadeIn(tween(230)))
-                                    .togetherWith(slideOutHorizontally(tween(230)) { -direction * it } + fadeOut(tween(230)))
-                            },
-                            label = "campusTab"
-                        ) { tab ->
-                            if (scrollable) {
-                                Column(
-                                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    CurrentTabBody(tab)
-                                }
-                            } else {
-                                Column(
-                                    Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    CurrentTabBody(tab)
-                                }
+                    fun PagerTabBody(modifier: Modifier = Modifier) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = modifier,
+                            beyondViewportPageCount = 0
+                        ) { pageIdx ->
+                            val tab = CampusTab.entries[pageIdx]
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (split) 12.dp else 14.dp)
+                            ) {
+                                CurrentTabBody(tab)
                             }
                         }
                     }
 
                     if (split) {
                         SplitPanes(
-                            left = .29f,
+                            left = .25f,
                             first = {
                                 Column(
                                     Modifier
-                                        .fillMaxSize()
+                                        .fillMaxWidth()
                                         .then(categoryGuide)
                                         .skinPanel(strong = true)
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(6.dp)
+                                        .padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     CampusTab.entries.forEach { tab ->
+                                        val active = selectedTab == tab
+                                        val tabIcon = when (tab) {
+                                            CampusTab.OVERVIEW -> Icons.Rounded.Dashboard
+                                            CampusTab.ACADEMICS -> Icons.Rounded.School
+                                            CampusTab.LIFE -> Icons.Rounded.GridView
+                                        }
                                         Row(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .clip(rowShape)
-                                                .background(if (selectedTab == tab) look.mist else Color.Transparent)
-                                                .clickable { selectedTab = tab }
-                                                .heightIn(min = 46.dp)
+                                                .then(if (active) Modifier.skinPill(rowShape) else Modifier)
+                                                .clickable {
+                                                    selectedTab = tab
+                                                    pagerScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+                                                }
+                                                .heightIn(min = 48.dp)
                                                 .padding(horizontal = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
+                                            Icon(
+                                                tabIcon,
+                                                null,
+                                                tint = if (active) look.accent else profileMuted,
+                                                modifier = Modifier.size(19.dp)
+                                            )
                                             Text(
                                                 tab.title,
                                                 Modifier.weight(1f),
-                                                color = if (selectedTab == tab) look.accent else profileInk,
-                                                fontWeight = FontWeight.SemiBold
+                                                color = if (active) look.accent else profileInk,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                                                fontSize = 14.sp
                                             )
-                                            if (selectedTab == tab) Icon(Icons.Rounded.ChevronRight, null, tint = look.accent)
+                                            if (active) Icon(Icons.Rounded.ChevronRight, null, tint = look.accent, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
                             },
                             second = {
-                                AnimatedTabBody(Modifier.fillMaxSize(), scrollable = true)
+                                PagerTabBody(Modifier.fillMaxSize())
                             }
                         )
                     } else {
                         CampusSegmentedTabs(
                             selected = selectedTab,
+                            position = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                .coerceIn(0f, (CampusTab.entries.size - 1).toFloat()),
                             modifier = categoryGuide,
-                            onSelect = { selectedTab = it }
+                            onSelect = { tab ->
+                                selectedTab = tab
+                                pagerScope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+                            }
                         )
-                        AnimatedTabBody(Modifier.fillMaxWidth())
+                        PagerTabBody(Modifier.fillMaxWidth().weight(1f))
                     }
                 }
             }
@@ -560,7 +679,10 @@ internal fun Campus(
             today = today,
             store = planStore,
             data = data,
-            openHomework = { open(Service.Homework) },
+            openHomework = {
+                showPlanSheet = false
+                open(Service.Homework)
+            },
             close = { showPlanSheet = false }
         )
     }
@@ -584,17 +706,6 @@ internal fun Campus(
         )
     }
 
-    if (showElectricitySheet) {
-        ElectricityShortcutSheet(
-            context = context,
-            onViewElectricityLedger = {
-                showElectricitySheet = false
-                open(Service.Wallet, walletCategory = SpendingCategory.UTILITY_NET)
-            },
-            close = { showElectricitySheet = false }
-        )
-    }
-
     cardWebAction?.let { action ->
         CampusWebPortalDialog(
             target = InAppWebTarget(
@@ -610,50 +721,49 @@ internal fun Campus(
 @Composable
 private fun CampusSegmentedTabs(
     selected: CampusTab,
+    position: Float,
     modifier: Modifier = Modifier,
     onSelect: (CampusTab) -> Unit
 ) {
     val look = LocalLook.current
     BoxWithConstraints(
-        modifier.fillMaxWidth().skinPanel(CircleShape, print = false).padding(4.dp)
+        modifier.fillMaxWidth().skinPanel(CircleShape, print = false).padding(5.dp)
     ) {
         val cell = maxWidth / CampusTab.entries.size
-        val x by animateDpAsState(
-            targetValue = cell * selected.ordinal,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 550f),
-            label = "campusTabPill"
-        )
         Box(
-            Modifier.offset(x = x).width(cell).height(42.dp)
-                .clip(CircleShape).background(look.accent, CircleShape)
+            Modifier
+                .offset(x = cell * position)
+                .width(cell)
+                .height(42.dp)
+                .skinPill()
         )
         Row(Modifier.fillMaxWidth()) {
             CampusTab.entries.forEach { tab ->
                 val active = tab == selected
                 val tint by animateColorAsState(
-                    targetValue = if (active) look.onAccent else profileInk.copy(alpha = 0.80f),
+                    targetValue = if (active) look.accent else profileInk.copy(alpha = 0.78f),
                     label = "campusTabTint"
                 )
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(CircleShape)
-                    .clickable { onSelect(tab) }
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    tab.title,
-                    color = tint,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(42.dp)
+                        .clip(CircleShape)
+                        .clickable { onSelect(tab) }
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        tab.title,
+                        color = tint,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
-    }
     }
 }
 
@@ -674,8 +784,18 @@ private fun OverviewTabContent(
     val walletPage = data.tools.cached(ToolQuery("wallet"))
     val noticesPage = data.tools.cached(ToolQuery("notices", mapOf("channel" to "dean")))
     val homeworkRows = data.rows("homework")
-    val pendingHomeworkCount = remember(homeworkRows, nowMs, today) {
-        homeworkRows.count { it.event.phase(nowMs, today) != EventPhase.Past }
+    val pendingHomeworks = remember(homeworkRows, nowMs, today) {
+        homeworkRows.filter { it.event.phase(nowMs, today) != EventPhase.Past }
+            .agendaOrder(nowMs, today) { it.event }
+    }
+    val pendingHomeworkCount = pendingHomeworks.size
+    val upcomingHomeworkPreview = remember(pendingHomeworks, nowMs, today) {
+        pendingHomeworks.take(2).map { hw ->
+            val left = hw.event?.remaining(nowMs, today).orEmpty()
+            val course = hw.subtitle.substringBefore(" · ").takeIf { it.isNotBlank() }
+            val name = listOfNotNull(course, hw.title).joinToString(" · ")
+            name to left
+        }
     }
     val todayPlans = planStore.todayItems(today)
     val carryOvers = planStore.carryOverCandidates(today)
@@ -694,7 +814,7 @@ private fun OverviewTabContent(
             if (stackVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OverviewWalletBentoCard(
-                        Modifier.fillMaxWidth().heightIn(min = 300.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 228.dp),
                         today = today,
                         walletPage = walletPage,
                         isLowBalance = isLowBalance,
@@ -703,9 +823,10 @@ private fun OverviewTabContent(
                         onOpenCardAction = onOpenCardAction
                     )
                     OverviewStudyPlanBentoCard(
-                        Modifier.fillMaxWidth().heightIn(min = 300.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 210.dp),
                         homeworkLoaded = homeworkRows.isNotEmpty(),
                         pendingHomeworkCount = pendingHomeworkCount,
+                        upcomingHomeworks = upcomingHomeworkPreview,
                         plans = todayPlans,
                         carryOverCount = carryOvers.size,
                         onTogglePlan = { planStore.toggleDone(it) },
@@ -715,7 +836,7 @@ private fun OverviewTabContent(
                 }
             } else {
                 Row(
-                    Modifier.fillMaxWidth().height(300.dp),
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Max).heightIn(min = 236.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OverviewWalletBentoCard(
@@ -731,6 +852,7 @@ private fun OverviewTabContent(
                         Modifier.weight(1f).fillMaxHeight(),
                         homeworkLoaded = homeworkRows.isNotEmpty(),
                         pendingHomeworkCount = pendingHomeworkCount,
+                        upcomingHomeworks = upcomingHomeworkPreview,
                         plans = todayPlans,
                         carryOverCount = carryOvers.size,
                         onTogglePlan = { planStore.toggleDone(it) },
@@ -805,13 +927,8 @@ private fun OverviewTabContent(
         }
     }
 
-    if (landscape) {
-        QuickAccessSection()
-        BentoSection()
-    } else {
-        BentoSection()
-        QuickAccessSection()
-    }
+    BentoSection()
+    QuickAccessSection()
 
     Row(
         Modifier
@@ -1065,14 +1182,15 @@ private fun OverviewWalletBentoCard(
                     Modifier
                         .weight(1f)
                         .clip(CircleShape)
-                        .background(look.accent)
+                        .background(look.accent.copy(alpha = if (dark) 0.22f else 0.12f))
+                        .border(1.dp, look.accent.copy(alpha = 0.35f), CircleShape)
                         .clickable { onOpenCardAction(CardJumpAction.RECHARGE) }
-                        .padding(vertical = 14.dp, horizontal = 10.dp),
+                        .padding(vertical = 13.dp, horizontal = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "充值",
-                        color = look.onAccent,
+                        color = look.accent,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -1089,6 +1207,7 @@ private fun OverviewStudyPlanBentoCard(
     modifier: Modifier,
     homeworkLoaded: Boolean,
     pendingHomeworkCount: Int,
+    upcomingHomeworks: List<Pair<String, String>>,
     plans: List<StudyPlanItem>,
     carryOverCount: Int,
     onTogglePlan: (String) -> Unit,
@@ -1182,7 +1301,41 @@ private fun OverviewStudyPlanBentoCard(
                 )
             }
 
-            if (plans.isEmpty()) {
+            if (plans.isEmpty() && upcomingHomeworks.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    upcomingHomeworks.forEach { (title, remaining) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(look.mist.copy(alpha = if (dark) 0.45f else 0.65f))
+                                .clickable { onOpenHomework() }
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                title,
+                                modifier = Modifier.weight(1f),
+                                color = profileInk,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (remaining.isNotBlank()) {
+                                Text(
+                                    remaining,
+                                    color = if (dark) Color(0xFFFFB27D) else Color(0xFFC2531A),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (plans.isEmpty()) {
                 Text(
                     "点右上角 + 添加今日计划，打钩查看",
                     color = profileMuted,
@@ -1495,12 +1648,15 @@ private fun LifeServicesTabContent(
         }
     }
 
-    // Native preview.43 expandable service groups for 生活 (coupons/bus/directory), 体育, and 办事!
+    // Deduplicate redundant entries already surfaced as top Bento cards (校园卡 / 体育与乐跑)
     val lifeItems = remember(menu) {
-        menu.filterNot { it.kind in setOf("balance", "transactions") }
+        menu.filterNot { it.kind in setOf("balance", "transactions", "coupons") }
+    }
+    val sportsItems = remember(menu) {
+        menu.filterNot { it.kind in setOf("runningTerms", "runningScore", "runningRecords", "runningRules", "runningExemption") }
     }
     CampusGroups(lifeItems, "生活", ink, onOpenOperation)
-    CampusGroups(menu, "体育", ink, onOpenOperation)
+    CampusGroups(sportsItems, "体育", ink, onOpenOperation)
     CampusGroups(menu, "办事", ink, onOpenOperation)
 }
 
@@ -1625,6 +1781,7 @@ private fun SearchCatalogContent(
     onOpenService: (Service) -> Unit,
     onOpenPlan: () -> Unit,
     onOpenCalendar: () -> Unit,
+    onOpenElectricity: () -> Unit,
     onOpenOperation: (Operation, JSONObject) -> Unit
 ) {
     val term = query.trim()
@@ -1638,6 +1795,7 @@ private fun SearchCatalogContent(
     }
     val matchPlan = term.isEmpty() || "学习与计划".contains(term) || "计划".contains(term)
     val matchCalendar = term.isNotEmpty() && ("官方校历".contains(term) || "作息".contains(term))
+    val matchElectricity = term.isNotEmpty() && ("宿舍电费".contains(term) || "电费".contains(term) || "电量".contains(term))
 
     if (catalogFailed) {
         LauncherCard {
@@ -1650,11 +1808,16 @@ private fun SearchCatalogContent(
 
     LauncherCard {
         Column {
-            if (!catalogFailed && matches.isEmpty() && extra.isEmpty() && !matchPlan && !matchCalendar) {
+            if (!catalogFailed && matches.isEmpty() && extra.isEmpty() && !matchPlan && !matchCalendar && !matchElectricity) {
                 Text("没有匹配的服务", Modifier.padding(20.dp), color = profileMuted)
             }
             var count = 0
+            if (matchElectricity) {
+                ServiceListRow("宿舍电费", "直连一卡通查询剩余电量、在线购电与AA流水", Icons.Rounded.Bolt, onOpenElectricity)
+                count++
+            }
             if (matchPlan) {
+                if (count > 0) HorizontalDivider(Modifier.padding(start = 64.dp), color = profileMuted.copy(alpha = .12f))
                 ServiceListRow("学习与计划", "今日个人学习计划清单与作业同步", Icons.Rounded.FactCheck, onOpenPlan)
                 count++
             }
@@ -1747,12 +1910,13 @@ private fun CardQuickActionSheet(
 private fun ElectricityShortcutSheet(
     context: Context,
     onViewElectricityLedger: () -> Unit,
+    onOpenWebPortal: () -> Unit,
     close: () -> Unit
 ) {
     PauseGuides()
     LauncherSheet("宿舍电费服务", close) { dismiss ->
         Text(
-            "可直接筛选校园卡中的「电费网费」购电记录方便寝室室友 AA 对账，也可前往一卡通平台在线购电充值。",
+            "可直接筛选校园卡中的「电费网费」购电记录方便寝室室友 AA 对账，也可在应用内打开一卡通平台在线购电充值。",
             color = profileInk,
             fontSize = 14.sp,
             lineHeight = 20.sp
@@ -1774,18 +1938,9 @@ private fun ElectricityShortcutSheet(
                 modifier = Modifier.weight(1f)
             ) { Text("复制购电网址") }
             LauncherOutlinedButton(
-                onClick = {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ncard.xjtu.edu.cn/")).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    if (runCatching { context.startActivity(intent) }.isFailure) {
-                        Toast.makeText(context, "未找到可用浏览器", Toast.LENGTH_SHORT).show()
-                    } else {
-                        dismiss()
-                    }
-                },
+                onClick = onOpenWebPortal,
                 modifier = Modifier.weight(1f)
-            ) { Text("一卡通网页购电") }
+            ) { Text("应用内一卡通购电") }
         }
     }
 }

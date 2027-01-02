@@ -302,11 +302,11 @@ pub(crate) fn catalog() -> Value {
             "attendance" | "punches" => "考勤",
             "identity" | "enrollment" => "个人资料",
             "busLines" | "busBookings" => "校车",
-            "balance" | "transactions" | "coupons" => "校园卡",
+            "balance" | "transactions" | "coupons" | "electricityItems" | "electricityQuery" | "electricityPortals" => "校园卡",
             "messages" | "history" | "unread" | "openMessage" => "消息",
             "agenda" | "tasks" | "taskCounts" | "overdue" => "日程与待办",
             "categories" | "myServices" | "reservations" => "办事大厅",
-            "sportsGrades" | "sportsWork" | "sportsStudent" => "体育课",
+            "sportsGrades" | "sportsWork" | "sportsStudent" | "sportsMyCourses" => "体育课",
             "registerEvent" | "withdrawEvent" | "event" | "myEvents" | "sportsEvents" => "体育赛事",
             "runningRules" | "runningTerms" | "runningScore" | "runningRecords"
             | "runningExemption" => "校园跑",

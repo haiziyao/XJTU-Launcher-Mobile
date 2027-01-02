@@ -58,13 +58,20 @@ internal data class InAppWebTarget(
 
 internal fun isAllowedXjtuWebHost(host: String?): Boolean {
     val clean = host?.trim()?.lowercase() ?: return false
-    return clean == "xjtu.edu.cn" || clean.endsWith(".xjtu.edu.cn")
+    if (clean == "xjtu.edu.cn" || clean.endsWith(".xjtu.edu.cn")) return true
+    if (clean.startsWith("202.117.") || clean.startsWith("10.")) return true
+    if (clean.startsWith("172.")) {
+        val second = clean.removePrefix("172.").substringBefore('.').toIntOrNull()
+        if (second != null && second in 16..31) return true
+    }
+    return false
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun CampusWebPortalDialog(
     target: InAppWebTarget,
+    onPageText: ((url: String, bodyText: String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -93,11 +100,13 @@ internal fun CampusWebPortalDialog(
             onDismiss()
         },
         properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = true
         )
     ) {
-        BackHandler {
+        BackHandler(enabled = true) {
             val wv = webViewRef
             if (wv != null && wv.canGoBack()) {
                 wv.goBack()
@@ -263,9 +272,10 @@ internal fun CampusWebPortalDialog(
                                     }
                                     if (scheme != "https" && scheme != "http") return true
                                     if (!isAllowedXjtuWebHost(uri.host)) {
-                                        // Keep external payment gateways (e.g., Alipay H5 cashier) reachable via system if needed
                                         val host = uri.host?.lowercase().orEmpty()
-                                        if (host.endsWith("alipay.com") || host.endsWith("alipaydev.com")) {
+                                        if (host.endsWith("alipay.com") || host.endsWith("alipaydev.com") ||
+                                            host.endsWith("tenpay.com") || host == "payapp.weixin.qq.com"
+                                        ) {
                                             return false
                                         }
                                         Toast.makeText(ctx, "已拦截非校园域名跳转", Toast.LENGTH_SHORT).show()
@@ -281,6 +291,22 @@ internal fun CampusWebPortalDialog(
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     canGoBack = view?.canGoBack() == true
                                     CookieManager.getInstance().flush()
+                                    val cb = onPageText
+                                    val pageUrl = url.orEmpty()
+                                    if (cb != null && view != null) {
+                                        val readBody = {
+                                            view.evaluateJavascript("(function(){return document.body ? document.body.innerText : '';})()") { raw ->
+                                                if (!raw.isNullOrBlank() && raw != "null") {
+                                                    val decoded = runCatching {
+                                                        org.json.JSONArray("[$raw]").optString(0)
+                                                    }.getOrDefault("")
+                                                    if (decoded.isNotBlank()) cb(pageUrl, decoded)
+                                                }
+                                            }
+                                        }
+                                        readBody()
+                                        view.postDelayed({ readBody() }, 1200L)
+                                    }
                                 }
                             }
 

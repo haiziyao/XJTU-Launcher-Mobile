@@ -178,7 +178,7 @@ class AdaptiveServiceTest {
                 Campus(false, data, navigation = navigation) {}
             }
         }
-        ui.onNodeWithText("成绩与考试").performClick()
+        ui.onNodeWithText("成绩与考试").performScrollTo().performClick()
         ui.onNodeWithText("主导航").assertDoesNotExist()
         ui.onNodeWithContentDescription("返回校园").performClick()
         ui.onNodeWithText("主导航").assertExists()

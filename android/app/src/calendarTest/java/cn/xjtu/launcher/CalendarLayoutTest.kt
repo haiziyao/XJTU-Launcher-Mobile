@@ -425,7 +425,7 @@ class CalendarLayoutTest {
                 } }) {}
             }
         }
-        ui.onNodeWithText("成绩与考试").performClick()
+        ui.onNodeWithText("成绩与考试").performScrollTo().performClick()
         // CampusData parses even the synthetic response on Dispatchers.Default.
         ui.waitUntil(5_000) { ui.onAllNodesWithText("测试课程").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("测试课程").assertExists()

@@ -69,8 +69,19 @@ internal fun LauncherSheet(
         val size = if (listContent) Modifier.fillMaxHeight(.90f) else Modifier
         Column(size.fillMaxWidth().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), color = profileInk, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val longTitle = title.length > 14
+                Text(
+                    title,
+                    Modifier.weight(1f).padding(top = 4.dp),
+                    color = profileInk,
+                    fontSize = if (longTitle) 19.sp else 22.sp,
+                    lineHeight = if (longTitle) 26.sp else 29.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 LauncherIconButton(dismiss, Modifier.background(closeSurface, CircleShape), enabled = canDismiss) {
                     Icon(Icons.Default.Close, "关闭", tint = profileInk)
                 }

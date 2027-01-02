@@ -206,11 +206,25 @@ internal fun AttendanceHub(
         val count = rows?.count { it.flagged } ?: 0
         val normalCount = rows?.count { it.status == "出勤" || it.status == "正常" } ?: 0
         val otherCount = rows?.let { (it.size - count - normalCount).coerceAtLeast(0) } ?: 0
+        var groupByCourse by rememberSaveable(target, period) { mutableStateOf(false) }
+        var expandedCourse by remember(current, groupByCourse) { mutableStateOf<String?>(null) }
         // Keep the filter actionable even if this page has no flagged records.
         val onlyIssues = flagged && !rows.isNullOrEmpty()
         val indices = current.cards.indices
             .filter { i -> !onlyIssues || rows?.getOrNull(i)?.flagged == true }
             .sortedBy { i -> if (rows?.getOrNull(i)?.flagged == true) 0 else 1 }
+        val courseGroups = remember(rows, indices, groupByCourse) {
+            if (!groupByCourse || rows == null) emptyList()
+            else indices.groupBy { rows[it].title }
+                .entries
+                .map { (course, idxs) ->
+                    val issues = idxs.count { rows[it].flagged }
+                    val ok = idxs.count { rows[it].status == "出勤" || rows[it].status == "正常" }
+                    Triple(course, idxs, ok to issues)
+                }
+                .sortedWith(compareByDescending<Triple<String, List<Int>, Pair<Int, Int>>> { it.third.second }
+                    .thenByDescending { it.second.size })
+        }
         LazyColumn(Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (punches) item {
                 Text("打卡记录仅供核对，出勤结果以课程考勤为准。", color = ink, fontSize = 13.sp)
@@ -247,7 +261,33 @@ internal fun AttendanceHub(
                         if (count > 0) {
                             Text("异常考勤已置顶，可点「只看异常」单独查看。", color = profileMuted, fontSize = 12.sp)
                         } else if (rows.isNotEmpty()) {
-                            Text("当前学期暂无异常考勤记录。", color = profileMuted, fontSize = 12.sp)
+                            Text("当前学期全勤，暂无异常考勤记录。", color = Color(0xFF129A77), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                        if (rows.size > 1) {
+                            Row(
+                                Modifier.fillMaxWidth().skinPanel(androidx.compose.foundation.shape.CircleShape, print = false).padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf(false to "按时间明细", true to "按课程汇总").forEach { (grouped, label) ->
+                                    val active = groupByCourse == grouped
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .clip(androidx.compose.foundation.shape.CircleShape)
+                                            .then(if (active) Modifier.background(look.accent, androidx.compose.foundation.shape.CircleShape) else Modifier)
+                                            .clickable { groupByCourse = grouped }
+                                            .padding(vertical = 7.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            label,
+                                            color = if (active) look.onAccent else profileInk.copy(alpha = 0.8f),
+                                            fontSize = 12.sp,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -265,7 +305,59 @@ internal fun AttendanceHub(
                     LauncherTextButton({ flagged = !flagged }) { Text(if (onlyIssues) "显示全部" else "只看异常") }
                 }
             }
-            items(indices, key = { it }) { index ->
+            if (groupByCourse && !punches && rows != null) {
+                items(courseGroups, key = { it.first }) { (courseName, idxs, stats) ->
+                    val (okCount, issueCount) = stats
+                    val isExpanded = expandedCourse == courseName
+                    val badgeColor = if (issueCount > 0) MaterialTheme.colorScheme.error else Color(0xFF129A77)
+                    LauncherCard {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { expandedCourse = if (isExpanded) null else courseName }
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(courseName, color = profileInk, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text("共 ${idxs.size} 次课 · 正常 $okCount 次", color = profileMuted, fontSize = 12.sp)
+                                }
+                                Box(
+                                    Modifier
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(badgeColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        if (issueCount > 0) "异常 $issueCount 次" else "全勤",
+                                        color = badgeColor,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Icon(
+                                    if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    null,
+                                    tint = profileMuted
+                                )
+                            }
+                            if (isExpanded) {
+                                HorizontalDivider(color = profileMuted.copy(alpha = 0.12f))
+                                idxs.forEachIndexed { pos, idx ->
+                                    if (pos > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = profileMuted.copy(alpha = 0.08f))
+                                    val preview = rows[idx]
+                                    val card = current.cards[idx]
+                                    AttendanceResult(preview) {
+                                        OperationCardContent(card, open)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else items(indices, key = { it }) { index ->
                 val card = current.cards[index]
                 val preview = rows?.get(index)
                 LauncherCard {

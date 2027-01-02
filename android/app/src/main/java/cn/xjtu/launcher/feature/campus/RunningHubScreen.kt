@@ -215,7 +215,7 @@ private fun launchBudaoLepaoOrWeb(context: Context, openInAppH5: () -> Unit) {
     openInAppH5()
 }
 
-private enum class RunningSubTab(val label: String) {
+internal enum class RunningSubTab(val label: String) {
     RECORDS("跑步明细"),
     RULES("计分与打卡规则")
 }
@@ -225,6 +225,7 @@ internal fun RunningHubScreen(
     data: CampusData,
     ink: Color,
     backLabel: String = "返回校园",
+    initialTab: RunningSubTab = RunningSubTab.RECORDS,
     openExemption: () -> Unit,
     openSportsGrades: () -> Unit,
     openFitness: () -> Unit,
@@ -245,7 +246,7 @@ internal fun RunningHubScreen(
     var rulesLines by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var subTab by rememberSaveable { mutableStateOf(RunningSubTab.RECORDS) }
+    var subTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var h5Target by remember { mutableStateOf<String?>(null) }
     var openingH5 by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -286,6 +287,7 @@ internal fun RunningHubScreen(
                     return@coroutineScope
                 }
                 val arr = termsReply.optJSONArray("data")
+                val seenNames = linkedSetOf<String>()
                 val loadedTerms = buildList {
                     if (arr != null) {
                         for (i in 0 until arr.length()) {
@@ -293,7 +295,9 @@ internal fun RunningHubScreen(
                             val id = obj.optString("id").trim()
                             if (id.isNotEmpty()) {
                                 val name = obj.optString("name").trim().ifEmpty { "学期 $id" }
-                                add(RunningTermOption(id, name))
+                                if (seenNames.add(name)) {
+                                    add(RunningTermOption(id, name))
+                                }
                             }
                         }
                     }
@@ -525,7 +529,11 @@ internal fun RunningHubScreen(
                                 )
                                 if (animatedRatio > 0f) {
                                     drawArc(
-                                        brush = Brush.sweepGradient(listOf(emerald, skyBlue, emerald)),
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(emerald, skyBlue),
+                                            start = Offset(0f, size.height),
+                                            end = Offset(size.width, 0f)
+                                        ),
                                         startAngle = 135f,
                                         sweepAngle = 270f * animatedRatio,
                                         useCenter = false,
@@ -552,9 +560,17 @@ internal fun RunningHubScreen(
                                         modifier = Modifier.padding(bottom = 4.dp)
                                     )
                                 }
+                                val validScore = uiSummary.scoreText?.takeIf { s ->
+                                    s.any(Char::isDigit)
+                                }
+                                val ringCaption = when {
+                                    validScore != null -> "当前 $validScore 分"
+                                    targetGoal != null && uiSummary.totalCount >= targetGoal -> "已达标 ✓"
+                                    targetGoal != null -> "进度 ${uiSummary.totalCount}/$targetGoal"
+                                    else -> String.format(Locale.US, "%.2f km", uiSummary.totalDistanceKm)
+                                }
                                 Text(
-                                    uiSummary.scoreText?.let { "当前 $it 分" }
-                                        ?: String.format(Locale.US, "%.2f km", uiSummary.totalDistanceKm),
+                                    ringCaption,
                                     color = emerald,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -656,7 +672,7 @@ internal fun RunningHubScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Language,
+                                    Icons.Rounded.PhoneAndroid,
                                     contentDescription = null,
                                     tint = look.accent,
                                     modifier = Modifier.size(16.dp)
@@ -763,7 +779,22 @@ internal fun RunningHubScreen(
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(rec.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = profileInk)
-                                    val meta = listOf(rec.distanceText, rec.durationText, rec.subInfo)
+                                    val paceText = remember(rec.distanceText, rec.durationText) {
+                                        val km = Regex("""([0-9]+(?:\.[0-9]+)?)""").find(rec.distanceText)?.groupValues?.get(1)?.toDoubleOrNull()
+                                        val parts = rec.durationText.split(":").mapNotNull { it.trim().toIntOrNull() }
+                                        val totalSec = when (parts.size) {
+                                            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+                                            2 -> parts[0] * 60 + parts[1]
+                                            else -> 0
+                                        }
+                                        if (km != null && km >= 0.2 && totalSec > 0) {
+                                            val secPerKm = (totalSec / km).toInt()
+                                            val m = secPerKm / 60
+                                            val s = secPerKm % 60
+                                            if (m in 2..20) String.format(Locale.US, "配速 %d'%02d\"/km", m, s) else ""
+                                        } else ""
+                                    }
+                                    val meta = listOf(rec.distanceText, rec.durationText, paceText, rec.subInfo)
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · ")
                                     if (meta.isNotEmpty()) {
@@ -904,7 +935,7 @@ private fun RunningMetricTile(
 }
 
 @Composable
-private fun QuickSportChip(
+internal fun QuickSportChip(
     modifier: Modifier,
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
